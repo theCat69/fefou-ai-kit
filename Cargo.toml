@@ -1,0 +1,37 @@
+[workspace]
+resolver = "3"
+members = ["crates/core", "crates/cli", "crates/xtask"]
+# `cargo build` / `cargo run` at the root only touch the shipped crates.
+# xtask is reached through the `cargo xtask` alias (see .cargo/config.toml).
+default-members = ["crates/core", "crates/cli"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.90"
+license = "MIT"
+repository = "https://github.com/theCat69/fefou-ai-kit"
+
+[workspace.dependencies]
+fak-core = { path = "crates/core" }
+anyhow = "1"
+clap = { version = "4", features = ["derive"] }
+
+[workspace.lints.rust]
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+# Faster debug builds: keep line numbers for backtraces, drop full debug info,
+# and skip debug info entirely for dependencies.
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+codegen-units = 1
+strip = true

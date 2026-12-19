@@ -1,0 +1,16 @@
+[package]
+name = "xtask"
+description = "Dev-only tooling for fefou-ai-kit: validate, scan and evaluate skills"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+fak-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+
+[lints]
+workspace = true

@@ -1,0 +1,3 @@
+[alias]
+# Dev-only tooling, never shipped: `cargo xtask validate`, `cargo xtask eval <skill>`, ...
+xtask = "run --quiet --package xtask --"

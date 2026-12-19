@@ -1,0 +1,13 @@
+[package]
+name = "fak-core"
+description = "Skill model, frontmatter/CHANGELOG parsing and install state for fak"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish = false
+
+[dependencies]
+
+[lints]
+workspace = true

@@ -1,0 +1,20 @@
+[package]
+name = "fak"
+description = "Install, update and manage Claude Code skills from fefou-ai-kit"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[[bin]]
+name = "fak"
+path = "src/main.rs"
+
+[dependencies]
+fak-core.workspace = true
+anyhow.workspace = true
+clap.workspace = true
+
+[lints]
+workspace = true
