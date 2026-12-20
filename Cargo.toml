@@ -20,6 +20,11 @@ anstyle = "1"
 assert_cmd = "2"
 directories = "6"
 humantime = "2"
+# HTTPS for self-update. TLS via rustls + ring: pure Rust/asm, builds fast and links
+# statically (the default aws-lc-rs provider compiles a big C library).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+self-replace = "1"
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider", "rustls-webpki-roots", "json"] }
 sha2 = "0.10"
 clap = { version = "4", features = ["derive"] }
 dialoguer = { version = "0.12", default-features = false }

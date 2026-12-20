@@ -103,7 +103,8 @@ fn fetch(dir: &Path) -> Result<()> {
     Ok(())
 }
 
-fn cache_dir() -> Result<PathBuf> {
+/// fak's cache folder: `$FAK_CACHE_DIR`, else e.g. `~/.cache/fefou-ai-kit` on Linux.
+pub fn cache_dir() -> Result<PathBuf> {
     if let Some(dir) = env::var_os("FAK_CACHE_DIR").filter(|d| !d.is_empty()) {
         return Ok(PathBuf::from(dir));
     }

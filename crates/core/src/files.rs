@@ -52,12 +52,16 @@ pub fn hash_dir(dir: &Path) -> Result<String> {
         hasher.update(&content);
     }
 
-    let hex: String = hasher
-        .finalize()
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect();
-    Ok(format!("sha256:{hex}"))
+    Ok(format!("sha256:{}", hex(&hasher.finalize())))
+}
+
+/// SHA-256 of some bytes as lowercase hex, the format `sha256sum` prints.
+pub fn sha256_hex(bytes: &[u8]) -> String {
+    hex(&Sha256::digest(bytes))
+}
+
+fn hex(bytes: &[u8]) -> String {
+    bytes.iter().map(|b| format!("{b:02x}")).collect()
 }
 
 fn collect_files(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) -> Result<()> {
@@ -126,6 +130,15 @@ mod tests {
             "echo hi"
         );
         assert_eq!(hash_dir(&src).unwrap(), hash_dir(&dst).unwrap());
+    }
+
+    #[test]
+    fn sha256_hex_matches_sha256sum() {
+        // `printf abc | sha256sum`
+        assert_eq!(
+            sha256_hex(b"abc"),
+            "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad"
+        );
     }
 
     #[test]

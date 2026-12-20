@@ -4,5 +4,6 @@ pub mod list;
 pub mod outdated;
 pub mod pin;
 pub mod rollback;
+pub mod self_update;
 pub mod uninstall;
 pub mod update;

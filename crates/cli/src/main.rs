@@ -1,11 +1,12 @@
 mod commands;
+mod release;
 mod repo;
 mod scope;
 mod status;
 mod store;
 mod ui;
 
-use anyhow::{Result, bail};
+use anyhow::Result;
 use clap::{Parser, Subcommand};
 
 use crate::{repo::Repo, scope::Scope};
@@ -74,14 +75,18 @@ enum Command {
     /// Swap a skill with the version its last update replaced (run again to undo).
     Rollback { skill: String },
     /// Update fak itself from the latest GitHub release.
-    SelfUpdate,
+    SelfUpdate {
+        /// Only tell whether a newer version exists.
+        #[arg(long)]
+        check: bool,
+    },
 }
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let scope = Scope::resolve(cli.project)?;
 
-    match &cli.command {
+    let result = match &cli.command {
         Command::List => commands::list::run(&scope, &Repo::sync(cli.refresh)?, cli.json),
         Command::Info { skill } => commands::info::run(&scope, &Repo::sync(cli.refresh)?, skill),
         Command::Install { skills, force } => {
@@ -105,8 +110,13 @@ fn main() -> Result<()> {
         Command::Pin { skill } => commands::pin::run(&scope, skill, true),
         Command::Unpin { skill } => commands::pin::run(&scope, skill, false),
         Command::Rollback { skill } => commands::rollback::run(&scope, skill),
-        Command::SelfUpdate => bail!("`fak self-update` is not implemented yet (milestone M5)"),
+        Command::SelfUpdate { check } => return commands::self_update::run(*check),
+    };
+
+    if result.is_ok() {
+        release::hint_if_outdated();
     }
+    result
 }
 
 #[cfg(test)]
