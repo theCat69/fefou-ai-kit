@@ -21,3 +21,21 @@ jobs:
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
+
+  skills:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history, so `xtask validate` can compare skills with origin/main
+          # and require a version bump for every changed skill.
+          fetch-depth: 0
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+      - name: Validate skills
+        run: cargo xtask validate
+      - uses: astral-sh/setup-uv@v6
+      - name: Install SkillSpector
+        # From NVIDIA's repo, not a same-named package that might be someone else's.
+        run: uv tool install --python 3.13 git+https://github.com/NVIDIA/SkillSpector.git
+      - name: Scan skills (static analysis, no LLM)
+        run: cargo xtask spector
