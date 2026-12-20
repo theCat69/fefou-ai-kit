@@ -459,3 +459,29 @@ fn a_symlink_in_one_installed_skill_does_not_break_the_others() {
     env.stdout(&["uninstall", "alpha", "--force"]);
     assert!(env.tmp.path().exists(), "the link target must survive");
 }
+
+#[test]
+fn a_relative_repo_path_is_resolved_from_the_working_folder() {
+    let env = Env::new();
+    let run = || {
+        let out = env
+            .fak()
+            .env("FAK_REPO", "../upstream")
+            .arg("list")
+            .assert()
+            .success();
+        let o = out.get_output();
+        let (stdout, stderr) = (o.stdout.clone(), o.stderr.clone());
+        (
+            String::from_utf8(stdout).unwrap(),
+            String::from_utf8(stderr).unwrap(),
+        )
+    };
+
+    let (out, err) = run();
+    assert!(out.contains("alpha"), "{out}");
+    assert!(err.contains("Downloading"), "{err}");
+    // The same repo is recognized next time: no new download.
+    let (_, err) = run();
+    assert!(!err.contains("Downloading"), "{err}");
+}

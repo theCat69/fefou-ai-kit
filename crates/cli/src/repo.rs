@@ -37,7 +37,7 @@ impl Repo {
     /// Makes sure the cache exists and is recent (or fetches now if `refresh`).
     /// When a fetch fails but a cached copy exists, warns and goes on with it.
     pub fn sync(refresh: bool) -> Result<Self> {
-        let url = env::var("FAK_REPO").unwrap_or_else(|_| DEFAULT_REPO.to_owned());
+        let url = repo_url()?;
         let cache = cache_dir()?;
         let dir = cache.join("repo");
         let marker = cache.join("last-fetch");
@@ -93,6 +93,35 @@ impl Repo {
             })
             .collect()
     }
+}
+
+/// `$FAK_REPO`, else [`DEFAULT_REPO`].
+///
+/// A local folder is made absolute: git runs from the cache folder, where a relative path
+/// means something else, and the origin check needs the same text from any working folder.
+fn repo_url() -> Result<String> {
+    let Ok(url) = env::var("FAK_REPO") else {
+        return Ok(DEFAULT_REPO.to_owned());
+    };
+    let path = Path::new(&url);
+    if !path.exists() {
+        return Ok(url); // a URL (or a path git will reject with a clear message)
+    }
+    let absolute = absolute(path).with_context(|| format!("cannot resolve FAK_REPO {url}"))?;
+    Ok(absolute.to_string_lossy().into_owned())
+}
+
+/// `..` and symlinks resolved, so the result is the same from any working folder.
+#[cfg(not(windows))]
+fn absolute(path: &Path) -> io::Result<PathBuf> {
+    fs::canonicalize(path)
+}
+
+/// On Windows `canonicalize` returns `\\?\` paths, which git does not handle well; `absolute`
+/// already resolves `..` there.
+#[cfg(windows)]
+fn absolute(path: &Path) -> io::Result<PathBuf> {
+    std::path::absolute(path)
 }
 
 /// Brings the clone to the remote's latest commit, dropping anything else.
