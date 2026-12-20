@@ -1,0 +1,96 @@
+# Builds fak for every platform and publishes a GitHub release.
+#
+# - Push a tag `vX.Y.Z` (matching the version in Cargo.toml) to publish a release.
+# - Run it by hand (Actions tab → Release → Run workflow) to build everything without
+#   publishing: a dry run of the pipeline.
+#
+# Each platform gets a raw binary `fak-<target>[.exe]` and `fak-<target>[.exe].sha256`.
+# `fak self-update` and install.sh download these exact names.
+
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check-version:
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tag matches Cargo.toml
+        run: |
+          version=$(cargo metadata --no-deps --format-version 1 \
+            | jq -r '.packages[] | select(.name == "fak") | .version')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "::error::tag $GITHUB_REF_NAME does not match fak's version $version"
+            exit 1
+          fi
+
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Linux: static musl binaries, run on any distribution.
+          - { target: x86_64-unknown-linux-musl, os: ubuntu-latest }
+          - { target: aarch64-unknown-linux-musl, os: ubuntu-24.04-arm }
+          - { target: aarch64-apple-darwin, os: macos-latest }
+          - { target: x86_64-apple-darwin, os: macos-latest }
+          - { target: x86_64-pc-windows-msvc, os: windows-latest }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          target: ${{ matrix.target }}
+      - name: Install musl tools
+        if: contains(matrix.target, 'musl')
+        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Build
+        run: cargo build --release --locked --package fak --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          ext=""
+          if [[ "${{ matrix.target }}" == *windows* ]]; then ext=".exe"; fi
+          name="fak-${{ matrix.target }}$ext"
+          mkdir dist
+          cp "target/${{ matrix.target }}/release/fak$ext" "dist/$name"
+          cd dist
+          if command -v sha256sum > /dev/null; then
+            sha256sum "$name" > "$name.sha256"
+          else
+            shasum -a 256 "$name" > "$name.sha256"
+          fi
+          cat "$name.sha256"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: fak-${{ matrix.target }}
+          path: dist/*
+
+  publish:
+    needs: [check-version, build]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "fak $GITHUB_REF_NAME" \
+            --generate-notes
