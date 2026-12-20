@@ -438,3 +438,24 @@ fn naming_a_skill_twice_keeps_the_right_backup() {
     env.stdout(&["rollback", "alpha"]);
     assert_eq!(env.skill_md("alpha"), "my edits");
 }
+
+#[cfg(unix)]
+#[test]
+fn a_symlink_in_one_installed_skill_does_not_break_the_others() {
+    let env = Env::new();
+    env.stdout(&["install", "alpha", "beta"]);
+    let link = env.claude().join("skills/alpha/notes");
+    std::os::unix::fs::symlink(env.tmp.path(), link).unwrap();
+
+    let out = env.fak().arg("list").assert().success();
+    let stdout = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    let stderr = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    assert!(stderr.contains("is a symlink"), "{stderr}");
+    assert!(stdout.contains("modified locally"), "{stdout}");
+    assert!(stdout.contains("beta"), "{stdout}");
+
+    let err = env.stderr_of_failure(&["uninstall", "alpha"]);
+    assert!(err.contains("use --force"), "{err}");
+    env.stdout(&["uninstall", "alpha", "--force"]);
+    assert!(env.tmp.path().exists(), "the link target must survive");
+}

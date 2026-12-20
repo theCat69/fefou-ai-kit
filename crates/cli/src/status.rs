@@ -1,7 +1,10 @@
 //! Compares what the repo offers with what is installed in a scope.
 //! Used by `list`, `info`, `outdated` and `update`.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    path::Path,
+};
 
 use anyhow::Result;
 use fak_core::{
@@ -12,7 +15,7 @@ use fak_core::{
     state::{Installed, State},
 };
 
-use crate::scope::Scope;
+use crate::{scope::Scope, ui};
 
 /// One skill as seen from a scope: in the repo, installed, or both.
 pub struct Row<'a> {
@@ -120,7 +123,7 @@ pub fn collect<'a>(scope: &Scope, available: &'a [Skill]) -> Result<Vec<Row<'a>>
             let dir = scope.skill_dir(name);
             let present = files::exists(&dir);
             let modified = match &installed {
-                Some(i) if present => files::hash_dir(&dir)? != i.hash,
+                Some(i) if present => is_modified(&dir, &i.hash),
                 _ => false,
             };
             Ok(Row {
@@ -132,4 +135,19 @@ pub fn collect<'a>(scope: &Scope, available: &'a [Skill]) -> Result<Vec<Row<'a>>
             })
         })
         .collect()
+}
+
+/// Whether an installed skill's files differ from what fak installed.
+///
+/// A folder fak can't hash (it now holds a symlink, or a file can't be read) counts as
+/// modified, with a warning: one odd skill must not stop the command for all the others,
+/// and treating it as modified keeps it from being replaced without `--force`.
+pub fn is_modified(dir: &Path, installed_hash: &str) -> bool {
+    match files::hash_dir(dir) {
+        Ok(hash) => hash != installed_hash,
+        Err(e) => {
+            ui::warn(&format!("{e}; treating it as modified locally"));
+            true
+        }
+    }
 }

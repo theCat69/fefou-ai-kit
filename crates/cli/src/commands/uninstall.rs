@@ -3,7 +3,7 @@ use fak_core::{files, state::State};
 
 use crate::{
     scope::Scope,
-    store,
+    status, store,
     ui::{self, BOLD, GREEN},
 };
 
@@ -23,7 +23,7 @@ pub fn run(scope: &Scope, names: &[String], force: bool) -> Result<()> {
             }
             bail!("{name} is not installed in {scope}");
         };
-        if !force && files::exists(&target) && files::hash_dir(&target)? != installed.hash {
+        if !force && files::exists(&target) && status::is_modified(&target, &installed.hash) {
             bail!("{name} was modified locally; use --force to remove it anyway");
         }
     }
