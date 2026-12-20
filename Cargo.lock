@@ -1298,6 +1298,8 @@ dependencies = [
  "anyhow",
  "clap",
  "fak-core",
+ "humantime",
+ "serde_json",
 ]
 
 [[package]]

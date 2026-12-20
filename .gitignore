@@ -1,2 +1,4 @@
 /target
 /.openidea/
+# `cargo xtask eval` results (JSON + HTML report)
+/evals/*/results/
