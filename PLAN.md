@@ -149,7 +149,7 @@ Build tuning:
 ## 8. Milestones
 
 1. **M0 Scaffold.** ✅ Workspace, CI (fmt, clippy, test), one example skill.
-2. **M1 Core.** Parse frontmatter and CHANGELOG, compute "entries between versions", read/write the state file. Unit tests.
+2. **M1 Core.** ✅ Parse frontmatter and CHANGELOG, compute "entries between versions", read/write the state file. Unit tests.
 3. **M2 Basic commands.** Git cache, `list`, `install`, `uninstall`, `info`.
 4. **M3 Updates.** `outdated`, `update` (interactive, hash check, atomic swap), `pin`, `rollback`.
 5. **M4 Dev tool.** `cargo xtask validate`, `spector`, `eval`, `new`, `bump`, wired into CI.
