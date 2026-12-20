@@ -1,0 +1,31 @@
+name: Skill proposal
+description: Suggest a new skill, or a change to an existing one
+labels: [enhancement]
+body:
+  - type: input
+    id: name
+    attributes:
+      label: Skill
+      description: The name of a new skill (lowercase, hyphens), or of the skill to change.
+      placeholder: my-skill
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What should Claude do differently?
+      description: The behavior the skill should give Claude, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: when
+    attributes:
+      label: When should it apply?
+      description: The situations or requests where Claude should use the skill.
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Example requests
+      description: Two or three real requests where Claude gets it wrong today, and what a good answer looks like. These become the skill's eval cases.

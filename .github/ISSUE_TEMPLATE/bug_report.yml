@@ -1,0 +1,52 @@
+name: Bug report
+description: fak, or one of the skills, does something wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting! For a security problem, please don't use this form: see [SECURITY.md](https://github.com/theCat69/fefou-ai-kit/blob/main/SECURITY.md).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you saw, including any error message.
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: The commands you ran and their output.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: fak version
+      description: Output of `fak --version`.
+      placeholder: fak 0.1.0
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Linux
+        - macOS
+        - Windows
+        - Other
+    validations:
+      required: true
+  - type: input
+    id: skill
+    attributes:
+      label: Skill involved, if any
+      description: Its name and version, from `fak list`.
+      placeholder: conventional-commits 0.1.0
