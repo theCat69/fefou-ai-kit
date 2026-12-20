@@ -154,7 +154,7 @@ Build tuning:
 2. **M1 Core.** ✅ Parse frontmatter and CHANGELOG, compute "entries between versions", read/write the state file. Unit tests.
 3. **M2 Basic commands.** ✅ Git cache, `list`, `install`, `uninstall`, `info`.
 4. **M3 Updates.** ✅ `outdated`, `update` (interactive, hash check, atomic swap), `pin`, `rollback`.
-5. **M4 Dev tool.** `cargo xtask validate`, `spector`, `eval`, `new`, `bump`, wired into CI.
+5. **M4 Dev tool.** ✅ `cargo xtask validate`, `spector`, `eval`, `new`, `bump`, wired into CI.
 6. **M5 Release.** ✅ Release workflow, `self-update`, install script, daily update hint.
 7. **M6 Cross-platform.** macOS and Windows testing (path and permission edge cases), PowerShell installer.
 

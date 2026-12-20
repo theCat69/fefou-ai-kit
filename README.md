@@ -53,6 +53,28 @@ The repo is fetched at most every 15 minutes; pass `--refresh` to fetch now.
 | `crates/core` | Shared logic: skills, CHANGELOG, install state |
 | `crates/xtask` | Dev-only tool: `cargo xtask validate \| spector \| eval \| new \| bump` |
 
+## Writing skills
+
+```sh
+cargo xtask new my-skill            # skills/my-skill/ + evals/my-skill/basic/, full of TODOs
+cargo xtask validate                # frontmatter, CHANGELOG, TODOs, version bumps vs origin/main
+cargo xtask bump my-skill minor     # new version + CHANGELOG entry to fill in
+cargo xtask spector                 # NVIDIA SkillSpector static security scan (needs `skillspector`)
+cargo xtask eval my-skill           # `claude plugin eval`: every case with and without the skill
+cargo xtask eval my-skill -- --runs 1 --no-publish   # extra args go to `claude plugin eval`
+```
+
+Rules `validate` enforces (CI runs it on every push, along with SkillSpector):
+- the newest `CHANGELOG.md` entry matches `metadata.version`;
+- a skill whose files changed since `origin/main` has a higher version than there;
+- no `TODO:` placeholder is left in `SKILL.md` or `CHANGELOG.md`.
+
+Eval cases follow the `claude plugin eval` format: `evals/<skill>/<case>/prompt.md` plus `graders/*.md`.
+`xtask eval` assembles a throwaway plugin in `target/xtask-eval/<skill>/`, so evals are never installed with the skill.
+Results land in `evals/<skill>/results/` (git-ignored).
+
+Install SkillSpector with `uv tool install --python 3.13 git+https://github.com/NVIDIA/SkillSpector.git`.
+
 ## Development
 
 ```sh
