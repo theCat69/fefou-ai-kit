@@ -9,6 +9,10 @@ use std::{
     net::TcpListener,
     path::PathBuf,
     process::Command as StdCommand,
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    },
     thread,
     time::Duration,
 };
@@ -20,8 +24,18 @@ use tempfile::TempDir;
 const ASSET: &str = concat!("fak-", env!("FAK_TARGET"));
 const NEW_FAK: &str = "#!/bin/sh\necho i am the new fak\n";
 
+/// A local server pretending to be GitHub.
+struct FakeGithub {
+    /// Its base URL, for `FAK_GITHUB_API`.
+    api: String,
+    /// Whether any request carried an `Authorization` header.
+    got_token: Arc<AtomicBool>,
+}
+
 /// Serves the GitHub API's "latest release" and the release files, forever, on a free port.
-fn fake_github(version: &str, checksum: String) -> String {
+fn fake_github(version: &str, checksum: String) -> FakeGithub {
+    let got_token = Arc::new(AtomicBool::new(false));
+    let flag = Arc::clone(&got_token);
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
     let asset = ASSET.replace("-linux-gnu", "-linux-musl");
@@ -37,9 +51,12 @@ fn fake_github(version: &str, checksum: String) -> String {
             let mut request_line = String::new();
             let mut reader = BufReader::new(&stream);
             reader.read_line(&mut request_line).unwrap();
-            // Skip the headers, up to the blank line.
+            // Read the headers, up to the blank line.
             let mut line = String::new();
             while reader.read_line(&mut line).unwrap() > 2 {
+                if line.to_ascii_lowercase().starts_with("authorization:") {
+                    flag.store(true, Ordering::SeqCst);
+                }
                 line.clear();
             }
 
@@ -58,7 +75,10 @@ fn fake_github(version: &str, checksum: String) -> String {
             .unwrap();
         }
     });
-    base
+    FakeGithub {
+        api: base,
+        got_token,
+    }
 }
 
 /// A copy of the built fak in a temp folder.
@@ -95,7 +115,7 @@ fn stdout(assert: &assert_cmd::assert::Assert) -> String {
 #[test]
 fn replaces_itself_with_the_latest_release() {
     let (_tmp, fak) = copy_of_fak();
-    let api = fake_github("99.0.0", fak_core::files::sha256_hex(NEW_FAK.as_bytes()));
+    let api = fake_github("99.0.0", fak_core::files::sha256_hex(NEW_FAK.as_bytes())).api;
 
     let out = run(&fak, &api, &["self-update", "--check"]).success();
     assert!(stdout(&out).contains("fak 99.0.0 is available"));
@@ -110,7 +130,7 @@ fn replaces_itself_with_the_latest_release() {
 #[test]
 fn refuses_a_binary_with_a_wrong_checksum() {
     let (_tmp, fak) = copy_of_fak();
-    let api = fake_github("99.0.0", "0".repeat(64));
+    let api = fake_github("99.0.0", "0".repeat(64)).api;
 
     let out = run(&fak, &api, &["self-update"]).failure();
     let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
@@ -123,8 +143,23 @@ fn refuses_a_binary_with_a_wrong_checksum() {
 #[test]
 fn does_nothing_when_up_to_date() {
     let (_tmp, fak) = copy_of_fak();
-    let api = fake_github("0.0.1", String::new());
+    let api = fake_github("0.0.1", String::new()).api;
 
     let out = run(&fak, &api, &["self-update"]).success();
     assert!(stdout(&out).contains("is up to date"));
+}
+
+#[test]
+fn never_sends_the_github_token_to_another_host() {
+    let (_tmp, fak) = copy_of_fak();
+    let github = fake_github("0.0.1", String::new());
+
+    Command::new(&fak)
+        .args(["self-update", "--check"])
+        .env("FAK_GITHUB_API", &github.api)
+        .env("FAK_CACHE_DIR", fak.parent().unwrap().join("cache"))
+        .env("GITHUB_TOKEN", "secret")
+        .assert()
+        .success();
+    assert!(!github.got_token.load(Ordering::SeqCst));
 }

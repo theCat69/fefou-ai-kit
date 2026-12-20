@@ -15,6 +15,7 @@ use crate::{
 };
 
 const GITHUB_REPO: &str = "theCat69/fefou-ai-kit";
+const GITHUB_API: &str = "https://api.github.com";
 /// The version of this binary.
 pub const CURRENT: &str = env!("CARGO_PKG_VERSION");
 /// The platform this binary was built for, recorded by `build.rs`.
@@ -43,14 +44,17 @@ struct Asset {
 impl Release {
     /// Asks the GitHub API for the latest release.
     pub fn latest(timeout: Duration) -> Result<Self> {
-        let api = env::var("FAK_GITHUB_API").unwrap_or_else(|_| "https://api.github.com".into());
+        let api = env::var("FAK_GITHUB_API").unwrap_or_else(|_| GITHUB_API.into());
         let url = format!("{api}/repos/{GITHUB_REPO}/releases/latest");
 
         let mut request = agent(timeout)
             .get(&url)
             .header("Accept", "application/vnd.github+json");
         // Optional: raises GitHub's limit of 60 unauthenticated API calls per hour.
-        if let Ok(token) = env::var("GITHUB_TOKEN") {
+        // Only GitHub gets the token, never a host `FAK_GITHUB_API` points to.
+        if api == GITHUB_API
+            && let Ok(token) = env::var("GITHUB_TOKEN")
+        {
             request = request.header("Authorization", format!("Bearer {token}"));
         }
 
