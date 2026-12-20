@@ -120,9 +120,8 @@ This is the standard Rust "xtask" pattern: a workspace binary started through a 
 | CLI args | `clap` (derive) |
 | JSON / YAML | `serde`, `serde_json`, `serde_yaml_ng` |
 | Versions | `semver` |
-| HTTP (self-update) | `ureq` (blocking, rustls) |
+| HTTP (self-update) | `ureq` (blocking, rustls + ring) |
 | Self-update swap | `self-replace` (works on Windows) |
-| Archives | `flate2` + `tar` (Linux/macOS), `zip` (Windows) |
 | Hashing | `sha2` |
 | Paths | `directories` |
 | Prompts / output | `inquire` or `dialoguer`, `owo-colors` |
@@ -136,14 +135,17 @@ Build tuning:
 
 ## 7. Release and self-update
 
-- **`dist` (formerly cargo-dist)** generates the GitHub Actions release workflow. Pushing a `v0.x.y` tag builds Linux, macOS and Windows binaries, a checksum file, and curl/PowerShell installer scripts.
-- `fak self-update`:
+- **A hand-written GitHub Actions workflow** (`.github/workflows/release.yml`) replaces `dist`: about 100 readable lines and no extra tool. Pushing a `vX.Y.Z` tag that matches Cargo's version builds raw binaries for Linux (static musl, x86_64 and arm64), macOS (arm64 and x86_64) and Windows, each with a `.sha256` file, and publishes the release. Running the workflow by hand is a dry run that builds without publishing.
+- **`install.sh`** (Linux/macOS) downloads the binary for the machine, checks its SHA-256 and installs it to `~/.local/bin`. A PowerShell installer is part of M6.
+- **`fak self-update`**:
   1. asks the GitHub API for the latest release
-  2. downloads the asset for this platform
-  3. checks its sha256
+  2. downloads `fak-<target>` and its `.sha256` (the target is recorded at build time by `build.rs`; a `cargo install` gnu build updates to the musl one)
+  3. checks the SHA-256
   4. swaps the binary with `self-replace`
 
-  This is about 150 lines and a nice Rust exercise. (`axoupdater` from the dist team is an off-the-shelf alternative.)
+  `--check` only reports whether a newer version exists.
+- **Daily hint**: at most once a day, after a successful command, a one-line note says when a newer fak exists. It only runs when stderr is a terminal and gives up after 1.5 s offline. `FAK_NO_UPDATE_CHECK=1` turns it off.
+- HTTPS uses `ureq` with `rustls` + `ring`, not the default `aws-lc-rs`, so builds stay fast and static.
 - Two separate version tracks: the CLI uses git tags `vX.Y.Z`, each skill uses its frontmatter version.
 
 ## 8. Milestones
@@ -153,8 +155,8 @@ Build tuning:
 3. **M2 Basic commands.** ✅ Git cache, `list`, `install`, `uninstall`, `info`.
 4. **M3 Updates.** ✅ `outdated`, `update` (interactive, hash check, atomic swap), `pin`, `rollback`.
 5. **M4 Dev tool.** `cargo xtask validate`, `spector`, `eval`, `new`, `bump`, wired into CI.
-6. **M5 Release.** `dist` setup, `self-update`, install script, daily update hint.
-7. **M6 Cross-platform.** macOS and Windows testing (path and permission edge cases).
+6. **M5 Release.** ✅ Release workflow, `self-update`, install script, daily update hint.
+7. **M6 Cross-platform.** macOS and Windows testing (path and permission edge cases), PowerShell installer.
 
 ## 9. Decisions
 
