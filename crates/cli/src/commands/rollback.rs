@@ -1,0 +1,58 @@
+use anyhow::{Result, bail};
+use fak_core::{
+    files,
+    state::{Installed, State},
+};
+
+use crate::{
+    scope::Scope,
+    store,
+    ui::{self, BOLD, CYAN, DIM, GREEN},
+};
+
+/// Swaps a skill with the version it replaced. Nothing is deleted: the current files become
+/// the backup, so running `fak rollback` again goes forward again. Local edits travel along.
+pub fn run(scope: &Scope, name: &str) -> Result<()> {
+    let state_path = scope.state_path();
+    let mut state = State::load(&state_path)?;
+    let Some(current) = state.skills.get(name).cloned() else {
+        bail!("{name} is not installed in {scope}");
+    };
+    let Some(previous) = current.previous.clone() else {
+        bail!("{name} has no earlier version to go back to");
+    };
+
+    let had_files = files::exists(&scope.skill_dir(name));
+    store::swap_with_backup(scope, name)?;
+
+    state.skills.insert(
+        name.to_owned(),
+        Installed {
+            version: previous.version.clone(),
+            commit: previous.commit,
+            hash: previous.hash,
+            installed_at: previous.installed_at,
+            pinned: current.pinned,
+            previous: had_files.then(|| current.to_backup()),
+        },
+    );
+    state.save(&state_path)?;
+
+    anstream::println!(
+        "{} {} {} → {}",
+        ui::paint(GREEN, "rolled back"),
+        ui::paint(BOLD, name),
+        ui::paint(DIM, &current.version),
+        ui::paint(CYAN, &previous.version),
+    );
+    if !current.pinned && previous.version < current.version {
+        anstream::println!(
+            "{}",
+            ui::paint(
+                DIM,
+                format!("`fak update --all` would update it again; `fak pin {name}` keeps it here")
+            )
+        );
+    }
+    Ok(())
+}

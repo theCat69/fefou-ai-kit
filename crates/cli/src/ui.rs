@@ -3,7 +3,10 @@
 //! `anstream::println!` / `eprintln!` drop the color codes when the output is not a terminal
 //! or when `NO_COLOR` is set, so the styles below are always safe to use.
 
+use std::io::IsTerminal;
+
 use anstyle::{AnsiColor, Style};
+use fak_core::changelog::Entry;
 
 pub const BOLD: Style = Style::new().bold();
 pub const DIM: Style = Style::new().dimmed();
@@ -33,4 +36,23 @@ pub fn warn(message: &str) {
 /// Current time as RFC 3339, e.g. `2026-12-20T10:00:00Z`.
 pub fn now() -> String {
     humantime::format_rfc3339_seconds(std::time::SystemTime::now()).to_string()
+}
+
+/// Whether we can ask questions: both the keyboard and the prompt output are a terminal.
+pub fn interactive() -> bool {
+    std::io::stdin().is_terminal() && std::io::stderr().is_terminal()
+}
+
+/// Prints CHANGELOG entries, newest first, each body indented under its heading.
+pub fn print_entries<'a>(entries: impl IntoIterator<Item = &'a Entry>, indent: &str) {
+    for entry in entries {
+        anstream::println!(
+            "{indent}{} {}",
+            paint(GREEN.bold(), &entry.version),
+            paint(DIM, &entry.date)
+        );
+        for line in entry.body.lines() {
+            println!("{indent}  {line}");
+        }
+    }
 }

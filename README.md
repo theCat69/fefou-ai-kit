@@ -5,11 +5,16 @@ My personal Claude Code skills, and `fak`, a small native CLI to install and kee
 ## Using `fak`
 
 ```sh
-fak list                         # installed + available skills
+fak list                         # installed + available skills, with status
+fak info <skill>                 # description, status, full CHANGELOG
 fak install conventional-commits # into ~/.claude/skills
-fak install --project <skill>    # into ./.claude/skills
+fak install --project <skill>    # into <git root>/.claude/skills
 fak outdated                     # what changed since your installed version
-fak update                       # pick what to update
+fak update                       # pick what to update in a menu
+fak update --all --yes           # update everything except pinned skills
+fak pin <skill>                  # keep a skill out of `update --all`
+fak rollback <skill>             # back to the version before the last update (again: undo)
+fak uninstall <skill>
 fak self-update
 ```
 

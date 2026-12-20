@@ -1,6 +1,4 @@
-use std::{fs, path::Path};
-
-use anyhow::{Context, Result, bail};
+use anyhow::{Result, bail};
 use fak_core::{
     files,
     state::{Installed, State},
@@ -9,6 +7,7 @@ use fak_core::{
 use crate::{
     repo::Repo,
     scope::Scope,
+    store,
     ui::{self, BOLD, CYAN, GREEN},
 };
 
@@ -22,9 +21,10 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], force: bool) -> Result<
     for skill in selected {
         let name = skill.name();
         let target = scope.skill_dir(name);
+        let current = state.skills.get(name);
 
         if !force && files::exists(&target) {
-            match state.skills.get(name) {
+            match current {
                 Some(installed) if &installed.version == skill.version() => {
                     println!("{name} {} is already installed", installed.version);
                     continue;
@@ -44,18 +44,20 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], force: bool) -> Result<
             }
         }
 
-        let hash = put_in_place(&skill.dir, &target)?;
-        let pinned = state.skills.get(name).is_some_and(|i| i.pinned);
-        state.skills.insert(
-            name.to_owned(),
-            Installed {
-                version: skill.version().clone(),
-                commit: repo.commit.clone(),
-                hash,
-                installed_at: ui::now(),
-                pinned,
-            },
-        );
+        // Reinstalling a skill fak manages keeps the replaced files for `fak rollback`;
+        // a folder fak did not install is simply replaced (that is what --force asked for).
+        let placed = store::put_in_place(scope, name, &skill.dir, current.is_some())?;
+        let installed = Installed {
+            version: skill.version().clone(),
+            commit: repo.commit.clone(),
+            hash: placed.hash,
+            installed_at: ui::now(),
+            pinned: current.is_some_and(|i| i.pinned),
+            previous: current
+                .filter(|_| placed.backed_up)
+                .map(Installed::to_backup),
+        };
+        state.skills.insert(name.to_owned(), installed);
         // Saved after each skill, so the state matches the disk even if a later one fails.
         state.save(&state_path)?;
 
@@ -67,33 +69,4 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], force: bool) -> Result<
         );
     }
     Ok(())
-}
-
-/// Copies `src` to `target`, replacing what is there, and returns the hash of the new files.
-///
-/// The copy goes to a hidden sibling folder first and is then renamed into place,
-/// so an interrupted copy never leaves a half-installed skill at `target`.
-pub fn put_in_place(src: &Path, target: &Path) -> Result<String> {
-    let parent = target.parent().context("skill folder has no parent")?;
-    let file_name = target
-        .file_name()
-        .context("skill folder has no name")?
-        .to_string_lossy();
-    let incoming = parent.join(format!(".fak-new-{file_name}"));
-    let outgoing = parent.join(format!(".fak-old-{file_name}"));
-
-    fs::create_dir_all(parent).with_context(|| format!("cannot create {}", parent.display()))?;
-    // Leftovers of an interrupted run.
-    files::remove_if_exists(&incoming)?;
-    files::remove_if_exists(&outgoing)?;
-
-    files::copy_dir(src, &incoming)?;
-    if files::exists(target) {
-        fs::rename(target, &outgoing)
-            .with_context(|| format!("cannot move {}", target.display()))?;
-    }
-    fs::rename(&incoming, target).with_context(|| format!("cannot create {}", target.display()))?;
-    files::remove_if_exists(&outgoing)?;
-
-    Ok(files::hash_dir(target)?)
 }

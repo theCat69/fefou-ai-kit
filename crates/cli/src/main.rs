@@ -2,6 +2,7 @@ mod commands;
 mod repo;
 mod scope;
 mod status;
+mod store;
 mod ui;
 
 use anyhow::{Result, bail};
@@ -53,21 +54,24 @@ enum Command {
     },
     /// List outdated skills and what changed since the installed version.
     Outdated,
-    /// Update skills (interactive unless `--yes`).
+    /// Update skills: pick in a menu, or name them, or `--all`.
     Update {
         skills: Vec<String>,
-        /// Update every outdated, non-pinned skill.
+        /// Update every outdated skill except pinned ones.
         #[arg(long, conflicts_with = "skills")]
         all: bool,
-        /// Don't ask for confirmation.
+        /// Don't ask anything (implies `--all` when no skill is named).
         #[arg(long, short)]
         yes: bool,
+        /// Replace skills even if they were modified locally (kept for `fak rollback`).
+        #[arg(long, short)]
+        force: bool,
     },
     /// Exclude a skill from `update --all`.
     Pin { skill: String },
     /// Include a pinned skill in `update --all` again.
     Unpin { skill: String },
-    /// Restore the version installed before the last update.
+    /// Swap a skill with the version its last update replaced (run again to undo).
     Rollback { skill: String },
     /// Update fak itself from the latest GitHub release.
     SelfUpdate,
@@ -84,12 +88,24 @@ fn main() -> Result<()> {
             commands::install::run(&scope, &Repo::sync(cli.refresh)?, skills, *force)
         }
         Command::Uninstall { skills, force } => commands::uninstall::run(&scope, skills, *force),
-        Command::Outdated
-        | Command::Update { .. }
-        | Command::Pin { .. }
-        | Command::Unpin { .. }
-        | Command::Rollback { .. }
-        | Command::SelfUpdate => bail!("this command is not implemented yet"),
+        Command::Outdated => commands::outdated::run(&scope, &Repo::sync(cli.refresh)?, cli.json),
+        Command::Update {
+            skills,
+            all,
+            yes,
+            force,
+        } => {
+            let opts = commands::update::Options {
+                all: *all,
+                yes: *yes,
+                force: *force,
+            };
+            commands::update::run(&scope, &Repo::sync(cli.refresh)?, skills, &opts)
+        }
+        Command::Pin { skill } => commands::pin::run(&scope, skill, true),
+        Command::Unpin { skill } => commands::pin::run(&scope, skill, false),
+        Command::Rollback { skill } => commands::rollback::run(&scope, skill),
+        Command::SelfUpdate => bail!("`fak self-update` is not implemented yet (milestone M5)"),
     }
 }
 

@@ -3,6 +3,7 @@ use fak_core::{files, state::State};
 
 use crate::{
     scope::Scope,
+    store,
     ui::{self, BOLD, GREEN},
 };
 
@@ -28,7 +29,7 @@ pub fn run(scope: &Scope, names: &[String], force: bool) -> Result<()> {
     }
 
     for name in names {
-        files::remove_if_exists(&scope.skill_dir(name))?;
+        store::remove(scope, name)?;
         state.skills.remove(name);
         state.save(&state_path)?;
         anstream::println!(

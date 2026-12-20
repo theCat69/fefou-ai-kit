@@ -49,6 +49,21 @@ impl Scope {
     pub fn skill_dir(&self, name: &str) -> PathBuf {
         self.skills_dir().join(name)
     }
+
+    /// fak's own working folder in this scope (staging and backups).
+    /// Outside `skills/`, so Claude Code never loads a staged copy or a backup as a skill.
+    /// Inside `.claude`, so it is on the same disk and renames stay atomic.
+    pub fn work_dir(&self) -> PathBuf {
+        self.claude_dir.join("fefou-ai-kit")
+    }
+
+    pub fn staging_dir(&self) -> PathBuf {
+        self.work_dir().join("staging")
+    }
+
+    pub fn backup_dir(&self, name: &str) -> PathBuf {
+        self.work_dir().join("backups").join(name)
+    }
 }
 
 impl Display for Scope {

@@ -35,6 +35,30 @@ pub struct Installed {
     /// Excluded from `fak update --all`.
     #[serde(default)]
     pub pinned: bool,
+    /// The version this one replaced; its files are kept for `fak rollback`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub previous: Option<Backup>,
+}
+
+/// An earlier install of a skill, kept so `fak rollback` can bring it back.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Backup {
+    pub version: Version,
+    pub commit: String,
+    pub hash: String,
+    pub installed_at: String,
+}
+
+impl Installed {
+    /// This install as a backup record (pin and older backups are not part of it).
+    pub fn to_backup(&self) -> Backup {
+        Backup {
+            version: self.version.clone(),
+            commit: self.commit.clone(),
+            hash: self.hash.clone(),
+            installed_at: self.installed_at.clone(),
+        }
+    }
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -106,6 +130,7 @@ mod tests {
             hash: "sha256:00".into(),
             installed_at: "2026-12-20T10:00:00Z".into(),
             pinned: false,
+            previous: None,
         }
     }
 
@@ -137,6 +162,21 @@ mod tests {
     fn pinned_defaults_to_false() {
         let json = r#"{"schema":1,"skills":{"x":{"version":"1.0.0","commit":"c","hash":"h","installed_at":"t"}}}"#;
         assert!(!State::parse(json).unwrap().skills["x"].pinned);
+    }
+
+    #[test]
+    fn previous_is_optional_and_round_trips() {
+        let mut skill = installed("1.1.0");
+        skill.previous = Some(installed("1.0.0").to_backup());
+        let mut state = State::default();
+        state.skills.insert("x".into(), skill);
+
+        let json = serde_json::to_string(&state).unwrap();
+        assert_eq!(State::parse(&json).unwrap(), state);
+
+        state.skills.get_mut("x").unwrap().previous = None;
+        let json = serde_json::to_string(&state).unwrap();
+        assert!(!json.contains("previous"), "{json}");
     }
 
     #[test]

@@ -1,11 +1,13 @@
 //! Compares what the repo offers with what is installed in a scope.
-//! Used by `list`, `info`, and later `outdated` / `update`.
+//! Used by `list`, `info`, `outdated` and `update`.
 
 use std::collections::{BTreeMap, BTreeSet};
 
 use anyhow::Result;
 use fak_core::{
-    Version, files,
+    Version,
+    changelog::Entry,
+    files,
     skill::Skill,
     state::{Installed, State},
 };
@@ -46,7 +48,7 @@ impl Status {
     }
 }
 
-impl Row<'_> {
+impl<'a> Row<'a> {
     pub fn status(&self) -> Status {
         match (&self.installed, self.available) {
             (None, _) => Status::NotInstalled,
@@ -65,6 +67,39 @@ impl Row<'_> {
 
     pub fn available_version(&self) -> Option<&Version> {
         self.available.map(Skill::version)
+    }
+
+    /// For an outdated skill: what an update would install, with the CHANGELOG entries it brings.
+    pub fn pending(&self) -> Result<Option<Pending<'a>>> {
+        let (Status::Outdated, Some(skill), Some(installed)) =
+            (self.status(), self.available, &self.installed)
+        else {
+            return Ok(None);
+        };
+        let changes = skill.changelog()?.newer_than(&installed.version).to_vec();
+        Ok(Some(Pending {
+            skill,
+            installed: installed.clone(),
+            modified: self.modified,
+            changes,
+        }))
+    }
+}
+
+/// An update waiting to happen.
+pub struct Pending<'a> {
+    /// The new version, in the repo.
+    pub skill: &'a Skill,
+    /// What is installed now.
+    pub installed: Installed,
+    pub modified: bool,
+    /// CHANGELOG entries newer than the installed version, newest first.
+    pub changes: Vec<Entry>,
+}
+
+impl Pending<'_> {
+    pub fn name(&self) -> &str {
+        self.skill.name()
     }
 }
 

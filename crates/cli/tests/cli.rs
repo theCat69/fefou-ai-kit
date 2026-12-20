@@ -261,3 +261,166 @@ fn list_json_is_machine_readable() {
         ])
     );
 }
+
+// ---- M3: outdated, update, pin, rollback ----
+
+impl Env {
+    /// Publishes alpha 1.1.0 upstream; callers pass `--refresh` to see it.
+    fn release_alpha_1_1(&self) {
+        self.write_skill(
+            "alpha",
+            "1.1.0",
+            &[("1.1.0", "Better."), ("1.0.0", "First version.")],
+        );
+        self.commit("alpha 1.1.0");
+    }
+
+    fn installed_version(&self, name: &str) -> Value {
+        self.state(&self.claude())["skills"][name]["version"].clone()
+    }
+
+    fn skill_md(&self, name: &str) -> String {
+        fs::read_to_string(self.claude().join("skills").join(name).join("SKILL.md")).unwrap()
+    }
+}
+
+#[test]
+fn outdated_lists_changes_since_installed_version() {
+    let env = Env::new();
+    env.stdout(&["install", "alpha", "beta"]);
+    assert!(env.stdout(&["outdated"]).contains("up to date"));
+
+    env.release_alpha_1_1();
+    let out = env.stdout(&["--refresh", "outdated"]);
+    assert!(out.contains("alpha 1.0.0 → 1.1.0"), "{out}");
+    assert!(out.contains("- Better."), "{out}");
+    assert!(!out.contains("First version"), "{out}");
+    assert!(!out.contains("beta"), "{out}");
+
+    let json: Value = serde_json::from_str(&env.stdout(&["outdated", "--json"])).unwrap();
+    assert_eq!(json[0]["name"], "alpha");
+    assert_eq!(json[0]["changes"][0]["version"], "1.1.0");
+    assert_eq!(json[0]["changes"].as_array().unwrap().len(), 1);
+}
+
+#[test]
+fn update_without_terminal_needs_a_choice() {
+    let env = Env::new();
+    env.stdout(&["install", "alpha"]);
+    env.release_alpha_1_1();
+
+    let err = env.stderr_of_failure(&["--refresh", "update"]);
+    assert!(err.contains("fak update --all"), "{err}");
+    let err = env.stderr_of_failure(&["update", "alpha"]);
+    assert!(err.contains("--yes"), "{err}");
+    assert_eq!(env.installed_version("alpha"), "1.0.0");
+}
+
+#[test]
+fn update_replaces_files_and_keeps_a_backup() {
+    let env = Env::new();
+    env.stdout(&["install", "alpha"]);
+    env.release_alpha_1_1();
+
+    let out = env.stdout(&["--refresh", "update", "--yes"]);
+    assert!(out.contains("updated alpha 1.0.0 → 1.1.0"), "{out}");
+    assert!(env.skill_md("alpha").contains("version: 1.1.0"));
+
+    let state = env.state(&env.claude());
+    assert_eq!(state["skills"]["alpha"]["version"], "1.1.0");
+    assert_eq!(state["skills"]["alpha"]["previous"]["version"], "1.0.0");
+
+    // The backup lives outside skills/, where Claude Code won't load it.
+    let backup = env.claude().join("fefou-ai-kit/backups/alpha/SKILL.md");
+    assert!(
+        fs::read_to_string(backup)
+            .unwrap()
+            .contains("version: 1.0.0")
+    );
+    let in_skills: Vec<_> = fs::read_dir(env.claude().join("skills"))
+        .unwrap()
+        .map(|e| e.unwrap().file_name())
+        .collect();
+    assert_eq!(in_skills, ["alpha"]);
+
+    assert!(env.stdout(&["list"]).contains("up to date"));
+}
+
+#[test]
+fn pinned_skills_are_skipped_by_update_all_but_not_by_name() {
+    let env = Env::new();
+    env.stdout(&["install", "alpha"]);
+    env.stdout(&["pin", "alpha"]);
+    env.release_alpha_1_1();
+
+    let out = env.stdout(&["--refresh", "update", "--all", "--yes"]);
+    assert!(out.contains("skipping alpha: pinned"), "{out}");
+    assert_eq!(env.installed_version("alpha"), "1.0.0");
+    assert!(env.stdout(&["list"]).contains("outdated, pinned"));
+
+    env.stdout(&["update", "alpha", "--yes"]);
+    assert_eq!(env.installed_version("alpha"), "1.1.0");
+    assert_eq!(env.state(&env.claude())["skills"]["alpha"]["pinned"], true);
+
+    env.stdout(&["unpin", "alpha"]);
+    assert_eq!(env.state(&env.claude())["skills"]["alpha"]["pinned"], false);
+}
+
+#[test]
+fn modified_skills_are_skipped_unless_forced() {
+    let env = Env::new();
+    env.stdout(&["install", "alpha"]);
+    let path = env.claude().join("skills/alpha/SKILL.md");
+    fs::write(&path, "my edits").unwrap();
+    env.release_alpha_1_1();
+
+    let out = env
+        .fak()
+        .args(["--refresh", "update", "--yes"])
+        .assert()
+        .success();
+    let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    assert!(err.contains("skipped alpha: modified locally"), "{err}");
+    assert_eq!(env.skill_md("alpha"), "my edits");
+
+    env.stdout(&["update", "--yes", "--force"]);
+    assert_eq!(env.installed_version("alpha"), "1.1.0");
+
+    // The edits were not lost: rollback brings them back, still flagged as modified.
+    env.stdout(&["rollback", "alpha"]);
+    assert_eq!(env.skill_md("alpha"), "my edits");
+    assert!(env.stdout(&["list"]).contains("modified locally"));
+}
+
+#[test]
+fn rollback_swaps_and_can_be_undone() {
+    let env = Env::new();
+    env.stdout(&["install", "alpha"]);
+    let err = env.stderr_of_failure(&["rollback", "alpha"]);
+    assert!(err.contains("no earlier version"), "{err}");
+
+    env.release_alpha_1_1();
+    env.stdout(&["--refresh", "update", "alpha", "--yes"]);
+
+    let out = env.stdout(&["rollback", "alpha"]);
+    assert!(out.contains("rolled back alpha 1.1.0 → 1.0.0"), "{out}");
+    assert!(out.contains("fak pin alpha"), "{out}");
+    assert!(env.skill_md("alpha").contains("version: 1.0.0"));
+    assert_eq!(env.installed_version("alpha"), "1.0.0");
+    assert!(env.stdout(&["list"]).contains("outdated"));
+
+    env.stdout(&["rollback", "alpha"]);
+    assert!(env.skill_md("alpha").contains("version: 1.1.0"));
+    assert_eq!(env.installed_version("alpha"), "1.1.0");
+}
+
+#[test]
+fn uninstall_also_removes_the_backup() {
+    let env = Env::new();
+    env.stdout(&["install", "alpha"]);
+    env.release_alpha_1_1();
+    env.stdout(&["--refresh", "update", "--yes"]);
+
+    env.stdout(&["uninstall", "alpha"]);
+    assert!(!env.claude().join("fefou-ai-kit/backups/alpha").exists());
+}
