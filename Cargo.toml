@@ -15,6 +15,12 @@ repository = "https://github.com/theCat69/fefou-ai-kit"
 [workspace.dependencies]
 fak-core = { path = "crates/core" }
 anyhow = "1"
+anstream = "1"
+anstyle = "1"
+assert_cmd = "2"
+directories = "6"
+humantime = "2"
+sha2 = "0.10"
 clap = { version = "4", features = ["derive"] }
 semver = { version = "1", features = ["serde"] }
 serde = { version = "1", features = ["derive"] }

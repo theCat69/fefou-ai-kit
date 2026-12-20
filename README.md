@@ -15,6 +15,16 @@ fak self-update
 
 > Work in progress: commands are being implemented milestone by milestone (see [PLAN.md](PLAN.md)).
 
+## Configuration
+
+| Variable | Default | What |
+|---|---|---|
+| `CLAUDE_CONFIG_DIR` | `~/.claude` | User scope folder (Claude Code reads it too) |
+| `FAK_REPO` | `https://github.com/theCat69/fefou-ai-kit.git` | Where skills come from (any URL or path `git clone` accepts) |
+| `FAK_CACHE_DIR` | `~/.cache/fefou-ai-kit` | Local clone of the skills repo |
+
+The repo is fetched at most every 15 minutes; pass `--refresh` to fetch now.
+
 ## Repo layout
 
 | Path | What |

@@ -2,10 +2,12 @@
 //!
 //! - [`skill`]: a skill folder and its `SKILL.md` frontmatter (`name`, `description`, `metadata.version`)
 //! - [`changelog`]: parse `CHANGELOG.md`, list the entries newer than an installed version
+//! - [`files`]: copy a skill folder, hash its content to detect local edits
 //! - [`state`]: the per-scope JSON file recording installed skills
 
 pub mod changelog;
 pub mod error;
+pub mod files;
 pub mod skill;
 pub mod state;
 

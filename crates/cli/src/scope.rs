@@ -1,0 +1,98 @@
+//! Where skills get installed: for the user (`~/.claude`) or for the current project (`<root>/.claude`).
+
+use std::{
+    env,
+    fmt::{self, Display},
+    path::{Path, PathBuf},
+};
+
+use anyhow::{Context, Result};
+use fak_core::state::STATE_FILE;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kind {
+    User,
+    Project,
+}
+
+#[derive(Debug, Clone)]
+pub struct Scope {
+    pub kind: Kind,
+    /// The `.claude` folder of this scope.
+    pub claude_dir: PathBuf,
+}
+
+impl Scope {
+    pub fn resolve(project: bool) -> Result<Self> {
+        if project {
+            let cwd = env::current_dir().context("cannot read the current folder")?;
+            Ok(Self {
+                kind: Kind::Project,
+                claude_dir: project_root(&cwd).join(".claude"),
+            })
+        } else {
+            Ok(Self {
+                kind: Kind::User,
+                claude_dir: user_claude_dir()?,
+            })
+        }
+    }
+
+    pub fn skills_dir(&self) -> PathBuf {
+        self.claude_dir.join("skills")
+    }
+
+    pub fn state_path(&self) -> PathBuf {
+        self.claude_dir.join(STATE_FILE)
+    }
+
+    pub fn skill_dir(&self, name: &str) -> PathBuf {
+        self.skills_dir().join(name)
+    }
+}
+
+impl Display for Scope {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let kind = match self.kind {
+            Kind::User => "user",
+            Kind::Project => "project",
+        };
+        write!(f, "{kind} scope ({})", self.skills_dir().display())
+    }
+}
+
+/// `$CLAUDE_CONFIG_DIR` if set (Claude Code honours it too), else `~/.claude`.
+fn user_claude_dir() -> Result<PathBuf> {
+    if let Some(dir) = env::var_os("CLAUDE_CONFIG_DIR").filter(|d| !d.is_empty()) {
+        return Ok(PathBuf::from(dir));
+    }
+    let dirs = directories::BaseDirs::new().context("cannot find your home folder")?;
+    Ok(dirs.home_dir().join(".claude"))
+}
+
+/// The nearest folder holding `.git`, starting from `start`; `start` itself if there is none.
+/// So `fak install --project` from a sub-folder still installs at the project root.
+fn project_root(start: &Path) -> PathBuf {
+    start
+        .ancestors()
+        .find(|dir| dir.join(".git").exists())
+        .unwrap_or(start)
+        .to_path_buf()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn project_root_is_nearest_git_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let root = tmp.path().join("repo");
+        let sub = root.join("a/b");
+        std::fs::create_dir_all(&sub).unwrap();
+        std::fs::create_dir(root.join(".git")).unwrap();
+
+        assert_eq!(project_root(&sub), root);
+        assert_eq!(project_root(tmp.path()), tmp.path());
+    }
+}

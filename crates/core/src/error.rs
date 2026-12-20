@@ -17,6 +17,8 @@ pub enum Error {
         #[source]
         source: io::Error,
     },
+    #[error("{} is a symlink: skills may only contain regular files and folders", path.display())]
+    Symlink { path: PathBuf },
     #[error("invalid {}", path.display())]
     Manifest {
         path: PathBuf,
