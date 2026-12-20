@@ -57,6 +57,7 @@ impl Repo {
                     "--quiet",
                     "--depth",
                     "1",
+                    "--", // a URL starting with `-` must not be read as an option
                     &url,
                     &dir.to_string_lossy(),
                 ],
