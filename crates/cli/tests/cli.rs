@@ -424,3 +424,17 @@ fn uninstall_also_removes_the_backup() {
     env.stdout(&["uninstall", "alpha"]);
     assert!(!env.claude().join("fefou-ai-kit/backups/alpha").exists());
 }
+
+#[test]
+fn naming_a_skill_twice_keeps_the_right_backup() {
+    let env = Env::new();
+    env.stdout(&["install", "alpha", "alpha"]);
+    fs::write(env.claude().join("skills/alpha/SKILL.md"), "my edits").unwrap();
+    env.release_alpha_1_1();
+
+    let out = env.stdout(&["--refresh", "update", "alpha", "alpha", "--yes", "--force"]);
+    assert_eq!(out.matches("updated alpha").count(), 1, "{out}");
+
+    env.stdout(&["rollback", "alpha"]);
+    assert_eq!(env.skill_md("alpha"), "my edits");
+}

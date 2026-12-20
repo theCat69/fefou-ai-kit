@@ -90,9 +90,11 @@ fn main() -> Result<()> {
         Command::List => commands::list::run(&scope, &Repo::sync(cli.refresh)?, cli.json),
         Command::Info { skill } => commands::info::run(&scope, &Repo::sync(cli.refresh)?, skill),
         Command::Install { skills, force } => {
-            commands::install::run(&scope, &Repo::sync(cli.refresh)?, skills, *force)
+            commands::install::run(&scope, &Repo::sync(cli.refresh)?, &unique(skills), *force)
         }
-        Command::Uninstall { skills, force } => commands::uninstall::run(&scope, skills, *force),
+        Command::Uninstall { skills, force } => {
+            commands::uninstall::run(&scope, &unique(skills), *force)
+        }
         Command::Outdated => commands::outdated::run(&scope, &Repo::sync(cli.refresh)?, cli.json),
         Command::Update {
             skills,
@@ -105,7 +107,7 @@ fn main() -> Result<()> {
                 yes: *yes,
                 force: *force,
             };
-            commands::update::run(&scope, &Repo::sync(cli.refresh)?, skills, &opts)
+            commands::update::run(&scope, &Repo::sync(cli.refresh)?, &unique(skills), &opts)
         }
         Command::Pin { skill } => commands::pin::run(&scope, skill, true),
         Command::Unpin { skill } => commands::pin::run(&scope, skill, false),
@@ -119,6 +121,14 @@ fn main() -> Result<()> {
     result
 }
 
+/// The names in the order given, without repeats. Handling a skill twice in one run
+/// would back it up twice, and the second backup would overwrite the first.
+fn unique(names: &[String]) -> Vec<String> {
+    let mut seen = std::collections::HashSet::new();
+    // `insert` returns false for a name already seen.
+    names.iter().filter(|n| seen.insert(*n)).cloned().collect()
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -127,5 +137,11 @@ mod tests {
     #[test]
     fn cli_definition_is_valid() {
         Cli::command().debug_assert();
+    }
+
+    #[test]
+    fn unique_keeps_first_occurrences_in_order() {
+        let names = ["b", "a", "b", "c", "a"].map(String::from);
+        assert_eq!(unique(&names), ["b", "a", "c"]);
     }
 }
