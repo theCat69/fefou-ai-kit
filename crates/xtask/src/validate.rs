@@ -4,7 +4,7 @@ use std::{fs, path::Path};
 
 use anyhow::{Result, bail};
 use fak_core::{
-    SKILLS_DIR, Version,
+    SKILLS_DIR, Version, files,
     skill::{CHANGELOG_FILE, MANIFEST_FILE, Manifest, Skill},
 };
 
@@ -61,6 +61,18 @@ pub fn run(only: Option<&str>, base: Option<&str>) -> Result<()> {
 
 fn check(dir: &Path, base: Option<&str>) -> Report {
     let mut report = Report::default();
+
+    // fak refuses symlinks (`discover` for the folder, `copy_dir`/`hash_dir` inside it):
+    // catch them here, before they reach `main` and break installs.
+    if fs::symlink_metadata(dir).is_ok_and(|m| m.is_symlink()) {
+        report
+            .errors
+            .push("the skill folder is a symlink: make it a real folder".to_owned());
+        return report;
+    }
+    if let Err(e) = files::hash_dir(dir) {
+        report.errors.push(e.to_string());
+    }
     let skill = match Skill::load(dir) {
         Ok(skill) => skill,
         Err(e) => {
