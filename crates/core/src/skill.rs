@@ -179,14 +179,20 @@ impl Skill {
 
 /// Loads every skill folder directly under `root`, sorted by name.
 /// Hidden entries and plain files are skipped; any other folder must be a valid skill.
+/// A symlink is refused: it could make fak copy any folder on the machine.
 pub fn discover(root: &Path) -> Result<Vec<Skill>> {
     let mut skills = Vec::new();
     for entry in fs::read_dir(root).at(root)? {
         let entry = entry.at(root)?;
         let hidden = entry.file_name().to_string_lossy().starts_with('.');
         let path = entry.path();
-        if hidden || !path.is_dir() {
+        // `file_type()` does not follow symlinks, unlike `Path::is_dir()`.
+        let kind = entry.file_type().at(&path)?;
+        if hidden || kind.is_file() {
             continue;
+        }
+        if !kind.is_dir() {
+            return Err(Error::Symlink { path });
         }
         skills.push(Skill::load(&path)?);
     }
@@ -316,5 +322,18 @@ metadata:
             .map(|s| s.name().to_owned())
             .collect();
         assert_eq!(names, ["alpha", "zeta"]);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn discover_refuses_a_symlinked_skill_folder() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (outside, root) = (tmp.path().join("outside"), tmp.path().join("skills"));
+        fs::create_dir_all(&outside).unwrap();
+        fs::create_dir_all(&root).unwrap();
+        fs::write(outside.join("SKILL.md"), VALID.replace("my-skill", "notes")).unwrap();
+        std::os::unix::fs::symlink(&outside, root.join("notes")).unwrap();
+
+        assert!(matches!(discover(&root), Err(Error::Symlink { .. })));
     }
 }
