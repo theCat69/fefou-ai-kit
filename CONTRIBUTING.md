@@ -85,7 +85,13 @@ cargo xtask eval my-skill         # quality, with and without the skill
 
 `spector` runs `skillspector scan --no-llm` on each skill and fails on risky findings. Add `--llm` for SkillSpector's AI review (configure it with `SKILLSPECTOR_PROVIDER`). Extra arguments after `--` go to `skillspector scan`.
 
-CI runs `validate` and `spector` on every push and pull request.
+A skill's scripts are tested in `tests/skills/` (not inside the skill, which `fak` would install with the tests). The tests fake every network answer:
+
+```sh
+python3 -B -m unittest discover -s tests/skills
+```
+
+CI runs `validate`, these tests and `spector` on every push and pull request.
 
 ### Eval cases
 

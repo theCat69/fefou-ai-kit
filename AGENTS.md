@@ -20,10 +20,11 @@ For what the project is and how users see it, read [README.md](README.md); for t
 | Test | `cargo test --workspace` |
 | Run fak | `cargo run -- <args>` |
 | Check skills | `cargo xtask validate` |
+| Test skill scripts | `python3 -B -m unittest discover -s tests/skills` |
 | Security-scan skills | `cargo xtask spector` (needs `skillspector`; may not be installed) |
 | Bump a skill | `cargo xtask bump <skill> patch\|minor\|major` |
 
-Run format, lint, test and `xtask validate` before considering a change done.
+Run format, lint, test and `xtask validate` before considering a change done, and the skill script tests when a skill's scripts changed.
 
 ## Do not
 
@@ -83,6 +84,7 @@ It becomes the release notes.
 - Unit tests go next to the code (`#[cfg(test)] mod tests`).
 - Anything a user can observe gets an end-to-end test in `crates/cli/tests/cli.rs`. Its `Env` helper builds a throwaway git repo of skills and runs the real `fak` binary with `FAK_REPO`, `FAK_CACHE_DIR` and `CLAUDE_CONFIG_DIR` pointing into a temp folder.
 - `crates/cli/tests/self_update.rs` fakes the GitHub API with a local HTTP server (`FAK_GITHUB_API`).
+- Skill scripts are tested in `tests/skills/`, never inside the skill folder (`fak` installs everything there). `-B` keeps Python from writing `__pycache__` into the skill.
 - Tests must not touch the network (except localhost), the real home folder, or the real `~/.claude`.
 
 ## Commits
