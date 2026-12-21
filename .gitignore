@@ -4,3 +4,4 @@
 /evals/*/results/
 # Python bytecode, written when tests/skills imports a skill script
 __pycache__/
+/.claude/
