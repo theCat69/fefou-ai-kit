@@ -3,6 +3,12 @@
 All notable changes to this skill are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [SemVer](https://semver.org/).
 
+## [1.0.1] - 2026-12-21
+
+### Fixed
+- The fefou-ai-kit reference gives a Node.js test command that also works on Node.js 24
+  (a glob instead of a folder).
+
 ## [1.0.0] - 2026-12-21
 
 ### Added

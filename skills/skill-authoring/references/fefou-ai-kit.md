@@ -101,7 +101,7 @@ date of a released entry.
     with `uv run --no-project --with "pyyaml>=6" python -B -m unittest discover -s tests/skills`
     (`-B` keeps `__pycache__` out of the skill);
   - Node.js: `tests/skills/<name>.test.ts` (`node:test`, the script run as a separate process),
-    run with `node --test tests/skills/`.
+    run with `node --test 'tests/skills/**/*.test.ts'` (a glob: Node.js 24 does not search a folder).
 
 ## Files cited in SKILL.md
 
@@ -128,7 +128,7 @@ cargo xtask validate <name>      # frontmatter, CHANGELOG, TODOs, symlinks, vers
 cargo xtask spector <name>       # SkillSpector static scan, as in CI
 # if the skill has Python scripts:
 uv run --no-project --with "pyyaml>=6" python -B -m unittest discover -s tests/skills
-node --test tests/skills/        # if it has Node.js scripts
+node --test 'tests/skills/**/*.test.ts'   # if it has Node.js scripts
 ```
 
 - Add the skill to the "Skills in this repo" table of README.md, and say there if its scripts need
