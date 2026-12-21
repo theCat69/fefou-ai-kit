@@ -39,17 +39,17 @@ fak outdated                      # later: what changed upstream
 fak update                        # pick what to update
 ```
 
-Skills land in `~/.claude/skills/`, where Claude Code finds them. If a session that was already running doesn't see a new skill, start a new one.
+Skills land in `~/.claude/skills/`, where Claude Code finds them, under their source's prefix: `conventional-commits` is installed as `fak-conventional-commits` (see [Sources and prefixes](#sources-and-prefixes)). If a session that was already running doesn't see a new skill, start a new one.
 
 ## Commands
 
 | Command | What it does |
 |---|---|
-| `fak list` | All skills, available and installed, with their status. |
-| `fak info <skill>` | Description, install status and full CHANGELOG. Versions an update would bring are marked `new`. |
+| `fak list` | All skills, available and installed, with their source and status. |
+| `fak info <skill>` | Description, source, install status and full CHANGELOG. Versions an update would bring are marked `new`. |
 | `fak install <skill>...` | Installs skills. Refuses to replace a folder `fak` did not install (`--force` to override). |
 | `fak uninstall <skill>...` | Removes skills. Refuses if you edited them (`--force` to override). Never touches folders `fak` did not install. |
-| `fak outdated` | Outdated skills, each with the CHANGELOG entries since your installed version. |
+| `fak outdated` | Outdated skills, each with the CHANGELOG entries since your installed version. For skills from other repos, the files that change. |
 | `fak update` | Shows the changes, then a menu to pick skills to update. |
 | `fak update <skill>...` | Updates those skills (even pinned ones), after one confirmation. |
 | `fak update --all` | Updates every outdated skill except pinned ones, after one confirmation. |
@@ -63,9 +63,11 @@ Options:
 |---|---|---|
 | `--project` | all skill commands | Works on the current project instead of your user folder (see [Scopes](#scopes)). |
 | `--json` | `list`, `outdated` | Machine-readable output on stdout. |
-| `--refresh` | commands that read the repo | Fetches the skills repo now instead of using a copy up to 15 minutes old. |
+| `--refresh` | commands that read the sources | Fetches the skill sources now instead of using copies up to 15 minutes old. |
 | `-y`, `--yes` | `update` | Never asks. Without skill names, means `--all`. Skills you edited are skipped. |
 | `-f`, `--force` | `install`, `uninstall`, `update` | Replaces or removes even when `fak` would normally refuse. |
+
+Commands take a skill's installed name (`fak-conventional-commits`, `matt-grilling`) or, when only one source has it, its plain name (`grilling`).
 
 Progress messages and warnings go to stderr, so stdout stays clean for `--json`.
 
@@ -74,8 +76,49 @@ Progress messages and warnings go to stderr, so stdout stays clean for `--json`.
 ### Where skills come from
 
 `fak` keeps a shallow clone of this repository in its cache folder (`~/.cache/fefou-ai-kit/repo` on Linux) and reads the skills from its `skills/` folder.
-The clone is refreshed at most every 15 minutes (`--refresh` forces it).
-If a refresh fails, for example offline, `fak` warns and uses the copy it has.
+Other repositories listed as sources get their own clone, in `sources/<prefix>/repo`.
+The clones are refreshed at most every 15 minutes (`--refresh` forces it).
+If a refresh fails, for example offline, `fak` warns and uses the copy it has. A source that has never been downloaded and can't be reached is skipped with a warning.
+
+### Sources and prefixes
+
+Besides this repository, `fak` installs skills from the repositories listed in [`sources.json`](sources.json):
+
+| Source | Repository | Follows | Skills |
+|---|---|---|---|
+| `fak` | this one | `main`, by `metadata.version` | all |
+| `matt` | [mattpocock/skills](https://github.com/mattpocock/skills) | `main` | `grilling` |
+| `flawless` | [smokeeaasd/flawless-ui-ux](https://github.com/smokeeaasd/flawless-ui-ux) | latest release tag | all (`flawless-ui-ux`) |
+
+Each skill is installed under its source's prefix, so two repositories can't install skills with the same name: `grilling` becomes `matt-grilling`. A skill whose name already starts with the prefix keeps it: `flawless-ui-ux` stays `flawless-ui-ux`. `fak` sets the `name:` in the installed `SKILL.md` to match, because a skill's name must match its folder. The prefix uses a hyphen: skill names may only contain lowercase letters, digits and hyphens.
+
+A skill that tells Claude to use another skill by name (`grill-me` calls `grilling`) is not rewritten, so it may not find that skill under its prefixed name.
+
+Each source has:
+
+| Key | Default | Meaning |
+|---|---|---|
+| `prefix` | required | 1 to 20 lowercase letters, digits and hyphens. `fak` is reserved for this repository. |
+| `url` | required | Anything `git clone` accepts. |
+| `track` | `tree` | `tree`: the default branch. `tag`: the highest version tag (`v1.2.3` or `1.2.3`, pre-releases skipped). `frontmatter`: the default branch, compared by `metadata.version`. |
+| `path` | `skills` | The folder searched for skills, at any depth. |
+| `include` | all skills | Only these skills, by their name in the repository. |
+| `exclude` | none | All skills but these. Use `include` or `exclude`, not both. |
+
+With `tree` and `tag`, a skill is outdated when its folder changed: `fak` compares the git tree hash of the folder, so changes elsewhere in the repository don't count. Skills without `metadata.version` show the short hash instead of a version.
+
+To change the list for yourself, write a `sources.json` in the same format in `~/.config/fefou-ai-kit/` (Linux; `$FAK_CONFIG_DIR` if set). A source there with the prefix of a listed one replaces it; `"disabled": true` hides it; any other prefix adds a source:
+
+```json
+{
+  "sources": [
+    { "prefix": "matt", "url": "https://github.com/mattpocock/skills", "include": ["grilling", "tdd"] },
+    { "prefix": "flawless", "url": "https://github.com/smokeeaasd/flawless-ui-ux", "disabled": true }
+  ]
+}
+```
+
+**Skills from other repositories are not reviewed here.** Read a skill before installing it, especially its scripts: a skill can tell Claude to run them.
 
 ### Scopes
 
@@ -93,34 +136,41 @@ The user folder follows `CLAUDE_CONFIG_DIR` if it is set, like Claude Code does.
 
 ```json
 {
-  "schema": 1,
+  "schema": 2,
   "skills": {
-    "conventional-commits": {
+    "fak-conventional-commits": {
+      "source": "fak",
+      "skill": "conventional-commits",
       "version": "0.2.0",
+      "revision": "5b1f9c2…",
       "commit": "04f540a…",
       "hash": "sha256:435dce73…",
       "installed_at": "2026-12-20T06:59:52Z",
       "pinned": false,
-      "previous": { "version": "0.1.0", "commit": "b664d4e…", "hash": "sha256:…", "installed_at": "…" }
+      "previous": { "version": "0.1.0", "revision": "…", "commit": "b664d4e…", "hash": "sha256:…", "installed_at": "…" }
     }
   }
 }
 ```
 
+- `source` and `skill` are the source's prefix and the skill's name in it. `version` is absent for skills without `metadata.version`.
+- `revision` is the git tree hash of the skill folder in its source, and `commit` the source's commit, when it was installed.
 - `hash` is a SHA-256 of the installed files. When the files no longer match it, the skill shows as **modified locally**.
 - `previous` describes the version kept for `fak rollback`. Its files are in `.claude/fefou-ai-kit/backups/<skill>/`.
 
 `fak` keeps its backups and temporary copies in `.claude/fefou-ai-kit/`, never inside `skills/`: Claude Code would load them as duplicate skills.
 
+A state file written by an older `fak` (schema 1) is read as is. Its skills keep their unprefixed folder until their next `fak update`, which moves them to their prefixed name; `fak list` shows them as `outdated, installed as <old name>`.
+
 ### Statuses
 
 | Status | Meaning |
 |---|---|
-| not installed | Available in the repo, not installed in this scope. |
+| not installed | Offered by a source, not installed in this scope. |
 | up to date | Installed version is the latest. |
-| outdated | A newer version is available: see `fak outdated`. |
+| outdated | A newer version is available, or the skill still has its name from before prefixes: see `fak outdated`. |
 | missing | Recorded as installed, but its folder was deleted. `fak install <skill>` puts it back. |
-| not in repo | Installed, but no longer in the repo. |
+| not in repo | Installed, but its source no longer offers it (or the source is no longer listed). |
 
 `modified locally` and `pinned` can be added to any installed status.
 
@@ -128,8 +178,8 @@ The user folder follows `CLAUDE_CONFIG_DIR` if it is set, like Claude Code does.
 
 `fak update` replaces a skill folder only after:
 
-1. showing the CHANGELOG entries you don't have yet;
-2. your confirmation (or `--yes`);
+1. showing the CHANGELOG entries you don't have yet. For a skill from another repository, it also lists the files added, changed and removed, points out scripts, and, without CHANGELOG entries, shows the commits in between with a GitHub compare link;
+2. your confirmation (or `--yes`). When a script changes, the default answer is no;
 3. for a skill you edited, a second confirmation. With `--yes`, or without a terminal, edited skills are skipped unless you pass `--force`.
 
 The replaced files, edits included, are kept as the backup, so `fak rollback <skill>` brings them back.
@@ -139,12 +189,13 @@ The replaced files, edits included, are kept as the backup, so `fak rollback <sk
 `fak list --json` prints one object per skill:
 
 ```json
-[{ "name": "conventional-commits", "installed": "0.1.0", "available": "0.2.0",
+[{ "name": "fak-conventional-commits", "source": "fak", "installed": "0.1.0", "available": "0.2.0",
    "status": "outdated", "modified": false, "pinned": false }]
 ```
 
-`installed` and `available` are `null` when they don't apply.
-`fak outdated --json` prints one object per outdated skill, with `name`, `installed`, `available`, `pinned`, `modified` and `changes`: the CHANGELOG entries (`version`, `date`, `body`) newer than the installed version, newest first.
+`installed` and `available` are the version, or the short revision of a skill without one, and `null` when they don't apply.
+`fak outdated --json` prints one object per outdated skill, with `name`, `source`, `installed`, `available`, `pinned`, `modified` and `changes`: the CHANGELOG entries (`version`, `date`, `body`) newer than the installed version, newest first.
+For a skill from another repository it adds `files` (`added`, `changed`, `removed`, `scripts`), and `compare_url` when the source is on GitHub and there are no CHANGELOG entries. `installed_as` gives the current name of a skill the update will rename.
 
 ## Skills in this repo
 
@@ -157,6 +208,8 @@ The replaced files, edits included, are kept as the backup, so `fak rollback <sk
 | [`tool-and-libraries-search`](skills/tool-and-libraries-search/SKILL.md) | Assesses libraries and tools before recommending them, with measured maintenance, adoption, license and security indicators. Its script needs Python 3. |
 
 ## Skill format
+
+This is the format of this repository's skills. Skills from other sources only need a `SKILL.md` with `name` and `description`.
 
 Each skill is a folder `skills/<name>/` holding a `SKILL.md`, a `CHANGELOG.md`, and any other files the skill needs.
 
@@ -191,8 +244,9 @@ The newest entry must match `metadata.version`. Skills may only contain regular 
 | Variable | Default | Effect |
 |---|---|---|
 | `CLAUDE_CONFIG_DIR` | `~/.claude` | User scope folder (Claude Code reads it too). |
-| `FAK_REPO` | `https://github.com/theCat69/fefou-ai-kit.git` | Where skills come from: any URL or path `git clone` accepts. |
-| `FAK_CACHE_DIR` | `~/.cache/fefou-ai-kit` (Linux) | Clone of the skills repo, and the daily release check. |
+| `FAK_REPO` | `https://github.com/theCat69/fefou-ai-kit.git` | Where `fak` skills, and the list of other sources, come from: any URL or path `git clone` accepts. |
+| `FAK_CACHE_DIR` | `~/.cache/fefou-ai-kit` (Linux) | Clones of the skill sources, and the daily release check. |
+| `FAK_CONFIG_DIR` | `~/.config/fefou-ai-kit` (Linux) | Your own `sources.json`. |
 | `FAK_NO_UPDATE_CHECK` | unset | Set to turn off the once-a-day "new fak available" hint. |
 | `GITHUB_TOKEN` | unset | Optional. Raises GitHub's API rate limit for `self-update`. |
 | `NO_COLOR` | unset | Set to turn off colors. |
@@ -202,6 +256,7 @@ The newest entry must match `metadata.version`. Skills may only contain regular 
 | Path | What |
 |---|---|
 | `skills/<name>/` | The skills `fak` installs. |
+| `sources.json` | The other repositories `fak` installs skills from. |
 | `evals/<name>/` | Quality evaluation cases for each skill. Never installed. |
 | `tests/skills/` | Tests for the scripts some skills include. Never installed. |
 | `crates/cli/` | The `fak` binary. |

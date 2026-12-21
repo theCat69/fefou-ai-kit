@@ -6,6 +6,7 @@ For what the project is and how users see it, read [README.md](README.md); for t
 ## What this repo is
 
 - `skills/<name>/`: Claude Code skills. Each has `SKILL.md` (frontmatter with `metadata.version`) and `CHANGELOG.md`.
+- `sources.json`: other git repos `fak` installs skills from (prefix, url, filters). See ARCHITECTURE.md, "Other sources".
 - `evals/<name>/`: `claude plugin eval` cases for each skill. Never installed.
 - `crates/core`: library shared by `fak` and `xtask`.
 - `crates/cli`: `fak`, the CLI that installs and updates skills from this repo's `main` branch.
@@ -83,7 +84,7 @@ It becomes the release notes.
 ## Tests
 
 - Unit tests go next to the code (`#[cfg(test)] mod tests`).
-- Anything a user can observe gets an end-to-end test in `crates/cli/tests/cli.rs`. Its `Env` helper builds a throwaway git repo of skills and runs the real `fak` binary with `FAK_REPO`, `FAK_CACHE_DIR` and `CLAUDE_CONFIG_DIR` pointing into a temp folder.
+- Anything a user can observe gets an end-to-end test in `crates/cli/tests/cli.rs`. Its `Env` helper builds a throwaway git repo of skills and runs the real `fak` binary with `FAK_REPO`, `FAK_CACHE_DIR`, `FAK_CONFIG_DIR` and `CLAUDE_CONFIG_DIR` pointing into a temp folder. `with_other_source` adds a second throwaway repo as source `matt`.
 - `crates/cli/tests/self_update.rs` fakes the GitHub API with a local HTTP server (`FAK_GITHUB_API`).
 - Skill scripts are tested in `tests/skills/`, never inside the skill folder (`fak` installs everything there). `-B` keeps Python from writing `__pycache__` into the skill.
 - Tests must not touch the network (except localhost), the real home folder, or the real `~/.claude`.

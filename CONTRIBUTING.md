@@ -130,7 +130,7 @@ The code is a Cargo workspace:
 
 | Crate | Role |
 |---|---|
-| `crates/core` | Library shared by `fak` and `xtask`: skill and CHANGELOG parsing, state file, file copy and hashing. |
+| `crates/core` | Library shared by `fak` and `xtask`: skill and CHANGELOG parsing, source list, state file, file copy and hashing. |
 | `crates/cli` | The `fak` binary: one file per command in `src/commands/`. |
 | `crates/xtask` | The dev tool behind `cargo xtask`. Never released. |
 
@@ -155,6 +155,15 @@ To try `fak` without touching your real Claude folder:
 ```sh
 CLAUDE_CONFIG_DIR=/tmp/fak-try cargo run -- list
 ```
+
+## Adding a source
+
+To install skills from another git repository, add it to [`sources.json`](sources.json) (the keys are described in the [README](README.md#sources-and-prefixes)):
+
+1. Read the skills you want, scripts included: they are not reviewed here, and `fak` will install their updates.
+2. Pick a short prefix, and prefer `include` with the skills you want over taking the whole repository: new skills upstream then stay out until you add them.
+3. Use `"track": "tag"` if the repository publishes version tags and its default branch carries unreleased work.
+4. Run `cargo xtask validate`, then try it with `FAK_REPO=$PWD CLAUDE_CONFIG_DIR=/tmp/fak-try cargo run -- list`: `FAK_REPO` makes `fak` read your local `sources.json`, once it is committed.
 
 ## Reporting bugs and proposing skills
 
