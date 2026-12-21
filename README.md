@@ -151,6 +151,7 @@ The replaced files, edits included, are kept as the backup, so `fak rollback <sk
 | Skill | What it does |
 |---|---|
 | [`conventional-commits`](skills/conventional-commits/SKILL.md) | Writes git commit messages following the Conventional Commits spec. |
+| [`tool-and-libraries-search`](skills/tool-and-libraries-search/SKILL.md) | Assesses libraries and tools before recommending them, with measured maintenance, adoption, license and security indicators. Its script needs Python 3. |
 
 ## Skill format
 
@@ -199,6 +200,7 @@ The newest entry must match `metadata.version`. Skills may only contain regular 
 |---|---|
 | `skills/<name>/` | The skills `fak` installs. |
 | `evals/<name>/` | Quality evaluation cases for each skill. Never installed. |
+| `tests/skills/` | Tests for the scripts some skills include. Never installed. |
 | `crates/cli/` | The `fak` binary. |
 | `crates/core/` | Shared library: skill and CHANGELOG parsing, state file, file copy and hashing. |
 | `crates/xtask/` | Dev-only tool for skill authors (`cargo xtask …`). Never released. |
