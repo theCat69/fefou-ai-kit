@@ -89,7 +89,7 @@ A skill's scripts are tested in `tests/skills/` (not inside the skill, which `fa
 
 ```sh
 uv run --no-project --with "pyyaml>=6" python -B -m unittest discover -s tests/skills
-node --test tests/skills/   # Node.js scripts; Node.js 24 runs the TypeScript tests as they are
+node --test 'tests/skills/**/*.test.ts'   # Node.js scripts; Node.js 24 runs the TypeScript tests as they are
 ```
 
 CI runs `validate`, these tests and `spector` on every push and pull request.

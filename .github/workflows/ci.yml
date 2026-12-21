@@ -42,7 +42,7 @@ jobs:
           # 24: runs the TypeScript tests without a build step, and knows --use-env-proxy.
           node-version: 24
       - name: Test skill scripts (Node.js)
-        run: node --test tests/skills/
+        run: node --test 'tests/skills/**/*.test.ts'
       - name: Install SkillSpector
         # From NVIDIA's repo, not a same-named package that might be someone else's.
         run: uv tool install --python 3.13 git+https://github.com/NVIDIA/SkillSpector.git

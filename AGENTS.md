@@ -21,7 +21,7 @@ For what the project is and how users see it, read [README.md](README.md); for t
 | Run fak | `cargo run -- <args>` |
 | Check skills | `cargo xtask validate` |
 | Test skill scripts (Python) | `uv run --no-project --with "pyyaml>=6" python -B -m unittest discover -s tests/skills` |
-| Test skill scripts (Node.js 24) | `node --test tests/skills/` |
+| Test skill scripts (Node.js 24) | `node --test 'tests/skills/**/*.test.ts'` |
 | Security-scan skills | `cargo xtask spector` (needs `skillspector`; may not be installed) |
 | Bump a skill | `cargo xtask bump <skill> patch\|minor\|major` |
 
