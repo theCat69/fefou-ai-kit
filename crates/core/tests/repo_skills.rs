@@ -1,9 +1,13 @@
 //! Every skill in this repo must load, and its CHANGELOG must match its version.
+//! The source list must be valid: fak ignores a broken one.
 //! (A first, cheap version of `cargo xtask validate` that runs with `cargo test`.)
 
 use std::path::Path;
 
-use fak_core::{SKILLS_DIR, skill};
+use fak_core::{
+    SKILLS_DIR, skill,
+    sources::{SOURCES_FILE, SourcesFile},
+};
 
 #[test]
 fn repo_skills_are_valid() {
@@ -22,4 +26,12 @@ fn repo_skills_are_valid() {
             skill.name()
         );
     }
+}
+
+#[test]
+fn repo_source_list_is_valid() {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(SOURCES_FILE);
+    SourcesFile::load(&path).unwrap_or_else(|e| panic!("{e:?}"));
 }

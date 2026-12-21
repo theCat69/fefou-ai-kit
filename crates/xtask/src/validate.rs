@@ -6,9 +6,10 @@ use anyhow::{Result, bail};
 use fak_core::{
     SKILLS_DIR, Version, files,
     skill::{CHANGELOG_FILE, MANIFEST_FILE, Manifest, Skill},
+    sources::{SOURCES_FILE, SourcesFile},
 };
 
-use crate::util::{evals_dir, git, skills_dir};
+use crate::util::{evals_dir, git, root, skills_dir};
 
 /// Leftover from `cargo xtask new` / `bump` templates.
 const TODO: &str = "TODO:";
@@ -50,6 +51,18 @@ pub fn run(only: Option<&str>, base: Option<&str>) -> Result<()> {
         }
         for warning in &report.warnings {
             println!("      warning: {warning}");
+        }
+    }
+
+    // fak ignores a broken source list in the repo (with a warning), so catch it here.
+    if only.is_none() {
+        match SourcesFile::load(&root().join(SOURCES_FILE)) {
+            Ok(_) => println!("ok    {SOURCES_FILE}"),
+            Err(e) => {
+                println!("FAIL  {SOURCES_FILE}");
+                println!("      error: {:#}", anyhow::Error::from(e));
+                bail!("{SOURCES_FILE} is invalid");
+            }
         }
     }
 
