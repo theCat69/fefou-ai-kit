@@ -1,0 +1,13 @@
+# Changelog
+
+All notable changes to this skill are documented here.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [SemVer](https://semver.org/).
+
+## [1.0.0] - 2026-12-21
+
+### Added
+- First version in fefou-ai-kit, in English: creation, editing and review paths following
+  Anthropic's skill authoring best practices, writing patterns, a SKILL.md template, the
+  conventions of this repo (structure, eval cases, versions, script tests), and
+  `scripts/check_skill.py`, a static check of a skill folder (frontmatter, size, references,
+  paths, time-sensitive information).
