@@ -750,3 +750,26 @@ fn updates_from_other_sources_list_their_files_and_scripts() {
     assert!(err.contains("--yes"), "{err}");
     assert!(env.skill_md("matt-grilling").contains("First text."));
 }
+
+#[test]
+fn a_source_tracked_by_tag_ignores_untagged_commits() {
+    let env = Env::new();
+    env.with_other_source();
+    env.git_in(&env.other(), &["tag", "v1.0.0"]);
+    env.write_sources(&format!(
+        r#"{{"sources": [{{"prefix": "matt", "url": "file://{}", "track": "tag", "include": ["grilling"]}}]}}"#,
+        env.other().display()
+    ));
+    env.stdout(&["install", "grilling"]);
+
+    // Work on the default branch is not released yet, nor is a pre-release.
+    env.write_other_skill("productivity/grilling", "grilling", "Second text.");
+    env.commit_in(&env.other(), "work in progress");
+    env.git_in(&env.other(), &["tag", "v1.1.0-rc.1"]);
+    assert!(env.stdout(&["--refresh", "list"]).contains("up to date"));
+
+    env.git_in(&env.other(), &["tag", "v1.1.0"]);
+    let out = env.stdout(&["--refresh", "update", "--yes"]);
+    assert!(out.contains("updated matt-grilling"), "{out}");
+    assert!(env.skill_md("matt-grilling").contains("Second text."));
+}

@@ -152,22 +152,21 @@ impl Source {
             fs::create_dir_all(cache)
                 .with_context(|| format!("cannot create {}", cache.display()))?;
             ui::progress(&format!("Downloading skills from {url}"));
-            git(
-                cache,
-                [
-                    "clone",
-                    "--quiet",
-                    "--depth",
-                    "1",
-                    "--", // a URL starting with `-` must not be read as an option
-                    url,
-                    &dir.to_string_lossy(),
-                ],
-            )
-            .with_context(|| format!("cannot download {url}"))?;
+            let mut args = vec!["clone", "--quiet", "--depth", "1"];
+            let tag = match config.track {
+                Track::Tag => Some(latest_tag(cache, url)?),
+                Track::Frontmatter | Track::Tree => None,
+            };
+            if let Some(tag) = &tag {
+                args.extend(["--branch", tag]);
+            }
+            let dir_arg = dir.to_string_lossy();
+            // `--`: a URL starting with `-` must not be read as an option.
+            args.extend(["--", url, &dir_arg]);
+            git(cache, args).with_context(|| format!("cannot download {url}"))?;
             touch(&marker)?;
         } else if refresh || !is_fresh(&marker) {
-            match fetch(&dir) {
+            match fetch(&dir, config.track) {
                 Ok(()) => touch(&marker)?,
                 Err(e) => ui::warn(&format!(
                     "could not update {url}, using the cached copy ({e:#})"
@@ -329,12 +328,36 @@ fn absolute(path: &Path) -> io::Result<PathBuf> {
     std::path::absolute(path)
 }
 
-/// Brings the clone to the remote's latest commit, dropping anything else.
-fn fetch(dir: &Path) -> Result<()> {
-    git(dir, ["fetch", "--quiet", "--depth", "1", "origin", "HEAD"])?;
+/// Brings the clone to the remote's latest commit (or latest tag), dropping anything else.
+fn fetch(dir: &Path, track: Track) -> Result<()> {
+    let wanted = match track {
+        Track::Tag => format!("refs/tags/{}", latest_tag(dir, "origin")?),
+        Track::Frontmatter | Track::Tree => "HEAD".to_owned(),
+    };
+    git(dir, ["fetch", "--quiet", "--depth", "1", "origin", &wanted])?;
     git(dir, ["reset", "--quiet", "--hard", "FETCH_HEAD"])?;
     git(dir, ["clean", "--quiet", "-fdx"])?;
     Ok(())
+}
+
+/// The remote's highest release tag (`v3.0.0` or `3.0.0`), asked with `git ls-remote`: it
+/// works on any host and with the user's credentials, unlike a host's API.
+fn latest_tag(dir: &Path, remote: &str) -> Result<String> {
+    let listing = git(dir, ["ls-remote", "--tags", "--refs", "--", remote])?;
+    highest_tag(&listing).with_context(|| format!("{remote} has no version tag like v1.2.3"))
+}
+
+/// The highest semver tag of a `git ls-remote --tags` listing. Pre-releases are skipped.
+fn highest_tag(listing: &str) -> Option<String> {
+    listing
+        .lines()
+        .filter_map(|line| line.split_once("\trefs/tags/").map(|(_, tag)| tag))
+        .filter_map(|tag| {
+            let version = Version::parse(tag.strip_prefix('v').unwrap_or(tag)).ok()?;
+            version.pre.is_empty().then_some((version, tag))
+        })
+        .max()
+        .map(|(_, tag)| tag.to_owned())
 }
 
 /// fak's cache folder: `$FAK_CACHE_DIR`, else e.g. `~/.cache/fefou-ai-kit` on Linux.
@@ -410,6 +433,14 @@ mod tests {
             dir: PathBuf::new(),
             commit: String::new(),
         }
+    }
+
+    #[test]
+    fn highest_tag_compares_versions_not_text() {
+        let listing = "a\trefs/tags/v1.9.0\nb\trefs/tags/v1.10.0\nc\trefs/tags/v2.0.0-rc.1\n\
+                       d\trefs/tags/nightly\ne\trefs/tags/1.2.0";
+        assert_eq!(highest_tag(listing).unwrap(), "v1.10.0");
+        assert_eq!(highest_tag("d\trefs/tags/nightly"), None);
     }
 
     #[test]
