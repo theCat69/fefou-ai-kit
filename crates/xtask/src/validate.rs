@@ -62,7 +62,7 @@ pub fn run(only: Option<&str>, base: Option<&str>) -> Result<()> {
 fn check(dir: &Path, base: Option<&str>) -> Report {
     let mut report = Report::default();
 
-    // fak refuses symlinks (`discover` for the folder, `copy_dir`/`hash_dir` inside it):
+    // fak skips a symlinked skill folder and refuses symlinks inside one (`copy_dir`/`hash_dir`):
     // catch them here, before they reach `main` and break installs.
     if fs::symlink_metadata(dir).is_ok_and(|m| m.is_symlink()) {
         report
@@ -81,11 +81,17 @@ fn check(dir: &Path, base: Option<&str>) -> Report {
         }
     };
     let name = skill.name();
+    let version = match skill.require_version() {
+        Ok(version) => version,
+        Err(e) => {
+            report.errors.push(format!("{:#}", anyhow::Error::from(e)));
+            return report;
+        }
+    };
 
     match skill.changelog() {
-        Ok(log) if &log.latest().version != skill.version() => report.errors.push(format!(
-            "version is {} but the newest {CHANGELOG_FILE} entry is {}",
-            skill.version(),
+        Ok(log) if &log.latest().version != version => report.errors.push(format!(
+            "version is {version} but the newest {CHANGELOG_FILE} entry is {}",
             log.latest().version
         )),
         Ok(_) => {}
@@ -130,17 +136,17 @@ fn check_bump(skill: &Skill, base: &str) -> Option<String> {
     }
     let base_version: Version = Manifest::parse(&String::from_utf8_lossy(&at_base.stdout))
         .ok()?
-        .version;
+        .version?;
+    let version = skill.version()?;
 
     // `git diff` sees changes to tracked files; `ls-files --others` sees new, untracked ones.
     let diff = git(&["diff", "--quiet", base, "--", &path]).ok()?;
     let untracked = git(&["ls-files", "--others", "--exclude-standard", "--", &path]).ok()?;
     let changed = diff.status.code() == Some(1) || !untracked.stdout.is_empty();
 
-    (changed && skill.version() <= &base_version).then(|| {
+    (changed && version <= &base_version).then(|| {
         format!(
-            "changed since {base} but its version is still {}: run `cargo xtask bump {name} patch` (or minor/major)",
-            skill.version()
+            "changed since {base} but its version is still {version}: run `cargo xtask bump {name} patch` (or minor/major)"
         )
     })
 }

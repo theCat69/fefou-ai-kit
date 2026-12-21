@@ -2,6 +2,7 @@ use anyhow::Result;
 
 use crate::{
     repo::Repo,
+    repo::VERSIONED,
     scope::Scope,
     status::{self, Status},
     ui::{self, BOLD, CYAN, DIM, GREEN, YELLOW},
@@ -19,7 +20,7 @@ pub fn run(scope: &Scope, repo: &Repo, name: &str) -> Result<()> {
     anstream::println!(
         "{} {}",
         ui::paint(BOLD, skill.name()),
-        ui::paint(CYAN, skill.version())
+        ui::paint(CYAN, skill.version().expect(VERSIONED))
     );
     println!("{}\n", skill.manifest.description);
 

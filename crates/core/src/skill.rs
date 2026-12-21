@@ -1,4 +1,4 @@
-//! A skill folder: `SKILL.md` (YAML frontmatter + instructions) and `CHANGELOG.md`.
+//! A skill folder: `SKILL.md` (YAML frontmatter + instructions) and, in fefou-ai-kit, `CHANGELOG.md`.
 
 use std::{
     fs,
@@ -21,7 +21,9 @@ const MAX_DESCRIPTION_LEN: usize = 1024;
 pub struct Manifest {
     pub name: String,
     pub description: String,
-    pub version: Version,
+    /// `metadata.version`. fefou-ai-kit skills must have one ([`Skill::require_version`]);
+    /// skills from other repos often don't.
+    pub version: Option<Version>,
 }
 
 #[derive(Debug, thiserror::Error)]
@@ -81,9 +83,15 @@ impl Manifest {
             return Err(ManifestError::DescriptionTooLong);
         }
 
-        let value = raw.metadata.version.ok_or(ManifestError::MissingVersion)?;
-        let version = Version::parse(value.trim())
-            .map_err(|source| ManifestError::BadVersion { value, source })?;
+        // A version that is there but invalid is an error, not "no version": it is a typo.
+        let version = raw
+            .metadata
+            .version
+            .map(|value| {
+                Version::parse(value.trim())
+                    .map_err(|source| ManifestError::BadVersion { value, source })
+            })
+            .transpose()?;
 
         Ok(Self {
             name: raw.name,
@@ -167,8 +175,16 @@ impl Skill {
         &self.manifest.name
     }
 
-    pub fn version(&self) -> &Version {
-        &self.manifest.version
+    pub fn version(&self) -> Option<&Version> {
+        self.manifest.version.as_ref()
+    }
+
+    /// The version, for code that needs one: fefou-ai-kit skills always have it.
+    pub fn require_version(&self) -> Result<&Version> {
+        self.version().ok_or_else(|| Error::Manifest {
+            path: self.dir.join(MANIFEST_FILE),
+            source: ManifestError::MissingVersion,
+        })
     }
 
     /// Reads and parses this skill's `CHANGELOG.md`.
@@ -177,27 +193,43 @@ impl Skill {
     }
 }
 
-/// Loads every skill folder directly under `root`, sorted by name.
-/// Hidden entries and plain files are skipped; any other folder must be a valid skill.
-/// A symlink is refused: it could make fak copy any folder on the machine.
+/// Loads every skill under `root` ([`skill_dirs`]), sorted by name. Any of them failing to
+/// load is an error: use [`skill_dirs`] and [`Skill::load`] to skip broken ones instead.
 pub fn discover(root: &Path) -> Result<Vec<Skill>> {
-    let mut skills = Vec::new();
-    for entry in fs::read_dir(root).at(root)? {
-        let entry = entry.at(root)?;
-        let hidden = entry.file_name().to_string_lossy().starts_with('.');
-        let path = entry.path();
-        // `file_type()` does not follow symlinks, unlike `Path::is_dir()`.
-        let kind = entry.file_type().at(&path)?;
-        if hidden || kind.is_file() {
-            continue;
-        }
-        if !kind.is_dir() {
-            return Err(Error::Symlink { path });
-        }
-        skills.push(Skill::load(&path)?);
-    }
+    let mut skills = skill_dirs(root)?
+        .iter()
+        .map(|dir| Skill::load(dir))
+        .collect::<Result<Vec<_>>>()?;
     skills.sort_by(|a, b| a.name().cmp(b.name()));
     Ok(skills)
+}
+
+/// The folders under `root` that hold a `SKILL.md`, at any depth, sorted by path:
+/// other repos group skills in category folders (`skills/productivity/grilling`).
+///
+/// Hidden folders are skipped, and so are symlinks: following one could make fak copy any
+/// folder on the machine. A skill folder's own subfolders are not searched.
+pub fn skill_dirs(root: &Path) -> Result<Vec<PathBuf>> {
+    let mut found = Vec::new();
+    let mut pending = vec![root.to_path_buf()];
+    while let Some(dir) = pending.pop() {
+        for entry in fs::read_dir(&dir).at(&dir)? {
+            let entry = entry.at(&dir)?;
+            let path = entry.path();
+            // `file_type()` does not follow symlinks, unlike `Path::is_dir()`.
+            let is_dir = entry.file_type().at(&path)?.is_dir();
+            if !is_dir || entry.file_name().to_string_lossy().starts_with('.') {
+                continue;
+            }
+            if path.join(MANIFEST_FILE).is_file() {
+                found.push(path);
+            } else {
+                pending.push(path);
+            }
+        }
+    }
+    found.sort();
+    Ok(found)
 }
 
 #[cfg(test)]
@@ -221,7 +253,7 @@ metadata:
         let m = Manifest::parse(VALID).unwrap();
         assert_eq!(m.name, "my-skill");
         assert_eq!(m.description, "Does a thing. Use when things.");
-        assert_eq!(m.version, Version::new(1, 2, 0));
+        assert_eq!(m.version, Some(Version::new(1, 2, 0)));
     }
 
     #[test]
@@ -243,12 +275,9 @@ metadata:
     }
 
     #[test]
-    fn rejects_missing_or_bad_version() {
+    fn version_is_optional_but_must_be_valid() {
         let no_version = "---\nname: a\ndescription: d\n---\n";
-        assert!(matches!(
-            Manifest::parse(no_version),
-            Err(ManifestError::MissingVersion)
-        ));
+        assert_eq!(Manifest::parse(no_version).unwrap().version, None);
 
         let bad = "---\nname: a\ndescription: d\nmetadata:\n  version: v1\n---\n";
         assert!(matches!(
@@ -324,9 +353,50 @@ metadata:
         assert_eq!(names, ["alpha", "zeta"]);
     }
 
+    #[test]
+    fn skill_dirs_searches_category_folders_but_not_inside_skills() {
+        let tmp = tempfile::tempdir().unwrap();
+        for dir in ["eng/tdd", "eng/review", "solo", "solo/nested", ".hidden/x"] {
+            let dir = tmp.path().join(dir);
+            fs::create_dir_all(&dir).unwrap();
+            fs::write(dir.join(MANIFEST_FILE), "").unwrap();
+        }
+        fs::create_dir_all(tmp.path().join("empty/deeper")).unwrap();
+
+        let found: Vec<_> = skill_dirs(tmp.path())
+            .unwrap()
+            .iter()
+            .map(|d| d.strip_prefix(tmp.path()).unwrap().to_owned())
+            .collect();
+        let expected: Vec<PathBuf> = ["eng/review", "eng/tdd", "solo"].map(PathBuf::from).into();
+        assert_eq!(found, expected);
+    }
+
+    #[test]
+    fn require_version_names_the_file() {
+        let tmp = tempfile::tempdir().unwrap();
+        let dir = tmp.path().join("a");
+        fs::create_dir(&dir).unwrap();
+        fs::write(
+            dir.join(MANIFEST_FILE),
+            "---\nname: a\ndescription: d\n---\n",
+        )
+        .unwrap();
+
+        let skill = Skill::load(&dir).unwrap();
+        let err = skill.require_version().unwrap_err();
+        assert!(matches!(
+            err,
+            Error::Manifest {
+                source: ManifestError::MissingVersion,
+                ..
+            }
+        ));
+    }
+
     #[cfg(unix)]
     #[test]
-    fn discover_refuses_a_symlinked_skill_folder() {
+    fn skill_dirs_skips_symlinked_folders() {
         let tmp = tempfile::tempdir().unwrap();
         let (outside, root) = (tmp.path().join("outside"), tmp.path().join("skills"));
         fs::create_dir_all(&outside).unwrap();
@@ -334,6 +404,6 @@ metadata:
         fs::write(outside.join("SKILL.md"), VALID.replace("my-skill", "notes")).unwrap();
         std::os::unix::fs::symlink(&outside, root.join("notes")).unwrap();
 
-        assert!(matches!(discover(&root), Err(Error::Symlink { .. })));
+        assert!(skill_dirs(&root).unwrap().is_empty());
     }
 }

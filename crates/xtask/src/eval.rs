@@ -33,7 +33,7 @@ pub fn run(name: &str, extra: &[String]) -> Result<()> {
     fs::create_dir_all(plugin.join(".claude-plugin"))?;
     let manifest = serde_json::json!({
         "name": name,
-        "version": skill.version().to_string(),
+        "version": skill.require_version()?.to_string(),
         "description": skill.manifest.description,
     });
     fs::write(
@@ -70,7 +70,7 @@ pub fn run(name: &str, extra: &[String]) -> Result<()> {
 
     println!(
         "==> claude plugin eval: {name} {} (plugin assembled in {})",
-        skill.version(),
+        skill.require_version()?,
         plugin.display()
     );
     let status = eval.status().context("cannot run claude")?;

@@ -13,6 +13,7 @@ use fak_core::state::{Installed, State};
 use super::outdated::print_pending;
 use crate::{
     repo::Repo,
+    repo::VERSIONED,
     scope::Scope,
     status::{self, Pending, Status},
     store,
@@ -92,7 +93,7 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Resu
                     "{} {} → {}",
                     p.name(),
                     p.installed.version,
-                    p.skill.version()
+                    p.skill.version().expect(VERSIONED)
                 )
             })
             .collect();
@@ -141,7 +142,7 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Resu
         state.skills.insert(
             name.to_owned(),
             Installed {
-                version: p.skill.version().clone(),
+                version: p.skill.version().expect(VERSIONED).clone(),
                 commit: repo.commit.clone(),
                 hash: placed.hash,
                 installed_at: ui::now(),
@@ -156,7 +157,7 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Resu
             ui::paint(GREEN, "updated"),
             ui::paint(BOLD, name),
             ui::paint(DIM, &p.installed.version),
-            ui::paint(CYAN, p.skill.version())
+            ui::paint(CYAN, p.skill.version().expect(VERSIONED))
         );
     }
     Ok(())

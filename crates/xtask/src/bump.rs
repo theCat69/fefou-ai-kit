@@ -16,13 +16,13 @@ use crate::{
 
 pub fn run(name: &str, level: Level) -> Result<()> {
     let skill = select(Some(name))?.remove(0);
-    let old = skill.version().clone();
+    let old = skill.require_version()?.clone();
     let new = next(&old, level);
 
     let manifest_path = skill.dir.join(MANIFEST_FILE);
     let manifest = replace_version(&fs::read_to_string(&manifest_path)?, &old, &new)?;
     ensure!(
-        Manifest::parse(&manifest)?.version == new,
+        Manifest::parse(&manifest)?.version.as_ref() == Some(&new),
         "could not update the version in {MANIFEST_FILE}"
     );
 

@@ -15,7 +15,7 @@ use fak_core::{
     state::{Installed, State},
 };
 
-use crate::{scope::Scope, ui};
+use crate::{repo::VERSIONED, scope::Scope, ui};
 
 /// One skill as seen from a scope: in the repo, installed, or both.
 pub struct Row<'a> {
@@ -57,7 +57,9 @@ impl<'a> Row<'a> {
             (None, _) => Status::NotInstalled,
             (Some(_), _) if !self.present => Status::Missing,
             (Some(_), None) => Status::NotInRepo,
-            (Some(installed), Some(skill)) if skill.version() > &installed.version => {
+            (Some(installed), Some(skill))
+                if skill.version().expect(VERSIONED) > &installed.version =>
+            {
                 Status::Outdated
             }
             (Some(_), Some(_)) => Status::UpToDate,
@@ -69,7 +71,7 @@ impl<'a> Row<'a> {
     }
 
     pub fn available_version(&self) -> Option<&Version> {
-        self.available.map(Skill::version)
+        self.available.and_then(Skill::version)
     }
 
     /// For an outdated skill: what an update would install, with the CHANGELOG entries it brings.

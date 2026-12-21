@@ -4,6 +4,7 @@ use serde::Serialize;
 
 use crate::{
     repo::Repo,
+    repo::VERSIONED,
     scope::Scope,
     status::{self, Pending},
     ui::{self, BOLD, CYAN, DIM, GREEN, YELLOW},
@@ -73,7 +74,7 @@ pub fn print_pending(p: &Pending) {
         "{} {} → {}{notes}",
         ui::paint(BOLD, p.name()),
         ui::paint(DIM, &p.installed.version),
-        ui::paint(CYAN, p.skill.version()),
+        ui::paint(CYAN, p.skill.version().expect(VERSIONED)),
     );
     if p.changes.is_empty() {
         anstream::println!("  {}", ui::paint(GREEN, "(no CHANGELOG entries)"));
@@ -86,7 +87,7 @@ fn to_json<'a>(p: &'a Pending) -> JsonPending<'a> {
     JsonPending {
         name: p.name(),
         installed: &p.installed.version,
-        available: p.skill.version(),
+        available: p.skill.version().expect(VERSIONED),
         pinned: p.installed.pinned,
         modified: p.modified,
         changes: p

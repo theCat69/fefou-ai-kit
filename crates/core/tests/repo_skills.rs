@@ -17,7 +17,7 @@ fn repo_skills_are_valid() {
         let changelog = skill.changelog().unwrap_or_else(|e| panic!("{e:?}"));
         assert_eq!(
             &changelog.latest().version,
-            skill.version(),
+            skill.require_version().unwrap_or_else(|e| panic!("{e:?}")),
             "{}: latest CHANGELOG entry must match metadata.version",
             skill.name()
         );

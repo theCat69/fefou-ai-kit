@@ -24,6 +24,9 @@ use crate::ui;
 /// Where skills come from. `$FAK_REPO` overrides it (any URL or path `git clone` accepts).
 pub const DEFAULT_REPO: &str = "https://github.com/theCat69/fefou-ai-kit.git";
 
+/// `expect` message for a repo skill's version, which [`Repo::skills`] checked.
+pub const VERSIONED: &str = "Repo::skills checks that every skill has a version";
+
 /// A fetch younger than this is reused, so `fak list` stays instant.
 const FRESH_FOR: Duration = Duration::from_secs(15 * 60);
 
@@ -77,9 +80,13 @@ impl Repo {
         Ok(Self { dir, commit })
     }
 
-    /// Every skill in the repo, sorted by name.
+    /// Every skill in the repo, sorted by name. Each has a version: fak compares them.
     pub fn skills(&self) -> Result<Vec<Skill>> {
-        Ok(skill::discover(&self.dir.join(SKILLS_DIR))?)
+        let skills = skill::discover(&self.dir.join(SKILLS_DIR))?;
+        for skill in &skills {
+            skill.require_version()?;
+        }
+        Ok(skills)
     }
 
     /// The skills with these names, in order; fails on the first unknown one.
