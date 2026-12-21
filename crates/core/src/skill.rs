@@ -122,6 +122,28 @@ fn frontmatter(content: &str) -> Result<&str, ManifestError> {
     Err(ManifestError::UnterminatedFrontmatter)
 }
 
+/// `SKILL.md` content with the frontmatter's `name:` set to `name`; everything else is kept
+/// byte for byte. fak installs skills under a prefixed folder name, and the name must match it.
+/// `None` when the frontmatter has no top-level `name:` line.
+pub fn rewrite_name(content: &str, name: &str) -> Option<String> {
+    let yaml = frontmatter(content).ok()?;
+    // `frontmatter` returns a slice of `content`, so its offset locates it.
+    let start = yaml.as_ptr() as usize - content.as_ptr() as usize;
+    let mut offset = start;
+    for line in yaml.split_inclusive('\n') {
+        if let Some(rest) = line.strip_prefix("name:") {
+            let ending = &rest[rest.trim_end_matches(['\r', '\n']).len()..];
+            let mut out = String::with_capacity(content.len() + name.len());
+            out.push_str(&content[..offset]);
+            out.push_str(&format!("name: {name}{ending}"));
+            out.push_str(&content[offset + line.len()..]);
+            return Some(out);
+        }
+        offset += line.len();
+    }
+    None
+}
+
 /// Skill names follow the Agent Skills rules: `my-skill-2`, not `My_Skill` or `-x` or `a--b`.
 pub fn validate_name(name: &str) -> Result<(), ManifestError> {
     let valid = (1..=MAX_NAME_LEN).contains(&name.len())
@@ -284,6 +306,22 @@ metadata:
             Manifest::parse(bad),
             Err(ManifestError::BadVersion { .. })
         ));
+    }
+
+    #[test]
+    fn rewrite_name_changes_only_the_name_line() {
+        let out = rewrite_name(VALID, "fak-my-skill").unwrap();
+        assert_eq!(out, VALID.replace("name: my-skill", "name: fak-my-skill"));
+        assert_eq!(Manifest::parse(&out).unwrap().name, "fak-my-skill");
+
+        let crlf = format!("\u{feff}{}", VALID.replace('\n', "\r\n"));
+        let out = rewrite_name(&crlf, "x").unwrap();
+        assert_eq!(out, crlf.replace("name: my-skill", "name: x"));
+
+        // A `name:` nested in metadata or in the body is not the skill's name.
+        let nested = "---\ndescription: d\nmetadata:\n  name: n\n---\nname: body\n";
+        assert_eq!(rewrite_name(nested, "x"), None);
+        assert_eq!(rewrite_name("no frontmatter", "x"), None);
     }
 
     #[test]

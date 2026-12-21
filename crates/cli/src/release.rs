@@ -10,7 +10,7 @@ use fak_core::Version;
 use serde::Deserialize;
 
 use crate::{
-    repo,
+    source,
     ui::{self, DIM},
 };
 
@@ -128,7 +128,7 @@ pub fn hint_if_outdated() {
     if env::var_os("FAK_NO_UPDATE_CHECK").is_some() || !std::io::stderr().is_terminal() {
         return;
     }
-    let Ok(cache) = repo::cache_dir() else {
+    let Ok(cache) = source::cache_dir() else {
         return;
     };
     let latest = latest_cached(&cache.join("latest-release"));
@@ -164,7 +164,7 @@ fn latest_cached(file: &Path) -> Option<Version> {
 
 /// Records the latest known version for the daily hint (also called by `self-update`).
 pub fn remember_latest(version: &Version) {
-    if let Ok(cache) = repo::cache_dir() {
+    if let Ok(cache) = source::cache_dir() {
         remember(&cache.join("latest-release"), Some(version));
     }
 }

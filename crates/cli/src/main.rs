@@ -1,7 +1,7 @@
 mod commands;
 mod release;
-mod repo;
 mod scope;
+mod source;
 mod status;
 mod store;
 mod ui;
@@ -9,9 +9,9 @@ mod ui;
 use anyhow::Result;
 use clap::{Parser, Subcommand};
 
-use crate::{repo::Repo, scope::Scope};
+use crate::{scope::Scope, source::Catalog};
 
-/// Install, update and manage Claude Code skills from fefou-ai-kit.
+/// Install, update and manage Claude Code skills from fefou-ai-kit and other git repos.
 #[derive(Parser)]
 #[command(name = "fak", version, about)]
 struct Cli {
@@ -23,7 +23,7 @@ struct Cli {
     #[arg(long, global = true)]
     json: bool,
 
-    /// Fetch the skills repo now, even if the cached copy is recent.
+    /// Fetch the skill sources now, even if the cached copies are recent.
     #[arg(long, global = true)]
     refresh: bool,
 
@@ -87,15 +87,20 @@ fn main() -> Result<()> {
     let scope = Scope::resolve(cli.project)?;
 
     let result = match &cli.command {
-        Command::List => commands::list::run(&scope, &Repo::sync(cli.refresh)?, cli.json),
-        Command::Info { skill } => commands::info::run(&scope, &Repo::sync(cli.refresh)?, skill),
-        Command::Install { skills, force } => {
-            commands::install::run(&scope, &Repo::sync(cli.refresh)?, &unique(skills), *force)
-        }
+        Command::List => commands::list::run(&scope, &Catalog::load(cli.refresh)?, cli.json),
+        Command::Info { skill } => commands::info::run(&scope, &Catalog::load(cli.refresh)?, skill),
+        Command::Install { skills, force } => commands::install::run(
+            &scope,
+            &Catalog::load(cli.refresh)?,
+            &unique(skills),
+            *force,
+        ),
         Command::Uninstall { skills, force } => {
             commands::uninstall::run(&scope, &unique(skills), *force)
         }
-        Command::Outdated => commands::outdated::run(&scope, &Repo::sync(cli.refresh)?, cli.json),
+        Command::Outdated => {
+            commands::outdated::run(&scope, &Catalog::load(cli.refresh)?, cli.json)
+        }
         Command::Update {
             skills,
             all,
@@ -107,7 +112,7 @@ fn main() -> Result<()> {
                 yes: *yes,
                 force: *force,
             };
-            commands::update::run(&scope, &Repo::sync(cli.refresh)?, &unique(skills), &opts)
+            commands::update::run(&scope, &Catalog::load(cli.refresh)?, &unique(skills), &opts)
         }
         Command::Pin { skill } => commands::pin::run(&scope, skill, true),
         Command::Unpin { skill } => commands::pin::run(&scope, skill, false),

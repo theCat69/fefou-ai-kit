@@ -7,7 +7,10 @@
 use std::{fs, path::Path};
 
 use anyhow::{Context, Result, bail};
-use fak_core::files;
+use fak_core::{
+    files,
+    skill::{self, MANIFEST_FILE},
+};
 
 use crate::scope::Scope;
 
@@ -19,7 +22,8 @@ pub struct Placed {
     pub backed_up: bool,
 }
 
-/// Copies `src` to `skills/<name>`, replacing what is there.
+/// Copies `src` to `skills/<name>`, replacing what is there, with `name` as the skill's name
+/// in its `SKILL.md` (sources' skills are installed under a prefixed name).
 /// With `keep_backup`, the replaced files go to `backups/<name>` (dropping an older backup);
 /// otherwise they are deleted.
 pub fn put_in_place(scope: &Scope, name: &str, src: &Path, keep_backup: bool) -> Result<Placed> {
@@ -35,17 +39,18 @@ pub fn put_in_place(scope: &Scope, name: &str, src: &Path, keep_backup: bool) ->
     files::remove_if_exists(&outgoing)?;
 
     files::copy_dir(src, &incoming)?;
+    set_name(&incoming, name)?;
 
     let backed_up = keep_backup && files::exists(&target);
     if backed_up {
         let backup = scope.backup_dir(name);
         files::remove_if_exists(&backup)?;
         create_dir(backup.parent().expect("backups folder"))?;
-        rename(&target, &backup)?;
+        rename_path(&target, &backup)?;
     } else if files::exists(&target) {
-        rename(&target, &outgoing)?;
+        rename_path(&target, &outgoing)?;
     }
-    rename(&incoming, &target)?;
+    rename_path(&incoming, &target)?;
     files::remove_if_exists(&outgoing)?;
 
     Ok(Placed {
@@ -67,11 +72,33 @@ pub fn swap_with_backup(scope: &Scope, name: &str) -> Result<()> {
     files::remove_if_exists(&parked)?;
 
     if files::exists(&target) {
-        rename(&target, &parked)?;
-        rename(&backup, &target)?;
-        rename(&parked, &backup)?;
+        rename_path(&target, &parked)?;
+        rename_path(&backup, &target)?;
+        rename_path(&parked, &backup)?;
     } else {
-        rename(&backup, &target)?;
+        rename_path(&backup, &target)?;
+    }
+    Ok(())
+}
+
+/// Moves `skills/<from>` and its backup to `<to>`, for those that exist: a skill installed
+/// before prefixes existed gets its prefixed name.
+pub fn rename(scope: &Scope, from: &str, to: &str) -> Result<()> {
+    let target = scope.skill_dir(to);
+    if files::exists(&target) {
+        bail!(
+            "cannot rename {from} to {to}: {} already exists",
+            target.display()
+        );
+    }
+    let current = scope.skill_dir(from);
+    if files::exists(&current) {
+        rename_path(&current, &target)?;
+    }
+    let backup = scope.backup_dir(from);
+    if files::exists(&backup) {
+        files::remove_if_exists(&scope.backup_dir(to))?;
+        rename_path(&backup, &scope.backup_dir(to))?;
     }
     Ok(())
 }
@@ -87,7 +114,21 @@ fn create_dir(dir: &Path) -> Result<()> {
     fs::create_dir_all(dir).with_context(|| format!("cannot create {}", dir.display()))
 }
 
-fn rename(from: &Path, to: &Path) -> Result<()> {
+/// Sets the `name:` of the staged copy's `SKILL.md`, which must match its folder name.
+fn set_name(dir: &Path, name: &str) -> Result<()> {
+    let path = dir.join(MANIFEST_FILE);
+    let content =
+        fs::read_to_string(&path).with_context(|| format!("cannot read {}", path.display()))?;
+    match skill::rewrite_name(&content, name) {
+        Some(renamed) if renamed != content => {
+            fs::write(&path, renamed).with_context(|| format!("cannot write {}", path.display()))
+        }
+        Some(_) => Ok(()),
+        None => bail!("{} has no `name:` line", path.display()),
+    }
+}
+
+fn rename_path(from: &Path, to: &Path) -> Result<()> {
     fs::rename(from, to)
         .with_context(|| format!("cannot move {} to {}", from.display(), to.display()))
 }

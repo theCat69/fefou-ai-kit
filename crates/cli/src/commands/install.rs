@@ -1,76 +1,76 @@
 use anyhow::{Result, bail};
-use fak_core::{
-    DEFAULT_SOURCE, files,
-    state::{Installed, State},
-};
+use fak_core::{files, state::State};
 
+use super::place;
 use crate::{
-    repo::Repo,
-    repo::VERSIONED,
     scope::Scope,
-    store,
-    ui::{self, BOLD, CYAN, GREEN},
+    source::{self, Available, Catalog},
+    status::{self, Status},
+    ui::{self, BOLD, CYAN, DIM, GREEN},
 };
 
-pub fn run(scope: &Scope, repo: &Repo, names: &[String], force: bool) -> Result<()> {
-    let skills = repo.skills()?;
+pub fn run(scope: &Scope, catalog: &Catalog, names: &[String], force: bool) -> Result<()> {
+    let skills = catalog.skills();
     // Resolve every name first: a typo in the 3rd name installs nothing.
-    let selected = Repo::find(&skills, names)?;
-    let state_path = scope.state_path();
-    let mut state = State::load(&state_path)?;
+    let selected = names
+        .iter()
+        .map(|name| source::find(&skills, name))
+        .collect::<Result<Vec<&Available>>>()?;
+    let rows = status::collect(scope, &skills)?;
+    let mut state = State::load(&scope.state_path())?;
 
-    for skill in selected {
-        let name = skill.name();
-        let target = scope.skill_dir(name);
-        let current = state.skills.get(name);
+    for available in selected {
+        let name = available.name.as_str();
+        let row = rows
+            .iter()
+            .find(|r| r.name == name)
+            .expect("every available skill has a row");
 
-        if !force && files::exists(&target) {
-            match current {
-                Some(installed) if installed.version.as_ref() == skill.version() => {
+        if !force {
+            match (&row.installed, row.status()) {
+                (Some(installed), Status::UpToDate) => {
                     println!("{name} {} is already installed", installed.label());
                     continue;
                 }
-                Some(installed) => {
+                (Some(installed), Status::Outdated) => {
                     println!(
                         "{name} {} is installed, {} is available: run `fak update {name}`",
                         installed.label(),
-                        skill.version().expect(VERSIONED)
+                        available.label()
                     );
                     continue;
                 }
-                None => bail!(
+                (None, _) if files::exists(&scope.skill_dir(name)) => bail!(
                     "{} already exists and was not installed by fak; use --force to replace it",
-                    target.display()
+                    scope.skill_dir(name).display()
                 ),
+                _ => {}
             }
         }
 
         // Reinstalling a skill fak manages keeps the replaced files for `fak rollback`;
         // a folder fak did not install is simply replaced (that is what --force asked for).
-        let placed = store::put_in_place(scope, name, &skill.dir, current.is_some())?;
-        let installed = Installed {
-            source: DEFAULT_SOURCE.to_owned(),
-            skill: name.to_owned(),
-            version: skill.version().cloned(),
-            revision: String::new(),
-            commit: repo.commit.clone(),
-            hash: placed.hash,
-            installed_at: ui::now(),
-            pinned: current.is_some_and(|i| i.pinned),
-            previous: current
-                .filter(|_| placed.backed_up)
-                .map(Installed::to_backup),
-        };
-        state.skills.insert(name.to_owned(), installed);
-        // Saved after each skill, so the state matches the disk even if a later one fails.
-        state.save(&state_path)?;
+        let key = row.key.as_deref();
+        place(scope, &mut state, available, key, key.is_some())?;
 
         anstream::println!(
             "{} {} {} in {scope}",
             ui::paint(GREEN, "installed"),
             ui::paint(BOLD, name),
-            ui::paint(CYAN, skill.version().expect(VERSIONED))
+            ui::paint(CYAN, available.label())
         );
+        if available.source.prefix() != fak_core::DEFAULT_SOURCE {
+            anstream::println!(
+                "{}",
+                ui::paint(
+                    DIM,
+                    format!(
+                        "  from {}, not reviewed by fefou-ai-kit",
+                        available.source.config.url
+                    )
+                )
+            );
+        }
     }
     Ok(())
 }

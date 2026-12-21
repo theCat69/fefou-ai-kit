@@ -1,26 +1,26 @@
-//! Compares what the repo offers with what is installed in a scope.
-//! Used by `list`, `info`, `outdated` and `update`.
+//! Compares what the sources offer with what is installed in a scope.
+//! Used by `list`, `info`, `install`, `outdated` and `update`.
 
-use std::{
-    collections::{BTreeMap, BTreeSet},
-    path::Path,
-};
+use std::path::Path;
 
 use anyhow::Result;
 use fak_core::{
-    Version,
     changelog::Entry,
     files,
-    skill::Skill,
+    sources::Track,
     state::{Installed, State},
 };
 
-use crate::{scope::Scope, ui};
+use crate::{scope::Scope, source::Available, ui};
 
-/// One skill as seen from a scope: in the repo, installed, or both.
-pub struct Row<'a> {
+/// One skill as seen from a scope: offered by a source, installed, or both.
+pub struct Row<'s, 'a> {
+    /// The name it is (or would be) installed under.
     pub name: String,
-    pub available: Option<&'a Skill>,
+    /// Its key in the state file, when installed. It differs from `name` for a skill installed
+    /// before prefixes existed: its next update renames it.
+    pub key: Option<String>,
+    pub available: Option<&'s Available<'a>>,
     pub installed: Option<Installed>,
     /// The installed folder is still on disk.
     pub present: bool,
@@ -35,7 +35,7 @@ pub enum Status {
     Outdated,
     /// Recorded as installed, but its folder was deleted.
     Missing,
-    /// Installed, but no longer in the repo.
+    /// Installed, but its source no longer offers it.
     NotInRepo,
 }
 
@@ -51,51 +51,86 @@ impl Status {
     }
 }
 
-impl<'a> Row<'a> {
+impl<'s, 'a> Row<'s, 'a> {
     pub fn status(&self) -> Status {
         match (&self.installed, self.available) {
             (None, _) => Status::NotInstalled,
             (Some(_), _) if !self.present => Status::Missing,
             (Some(_), None) => Status::NotInRepo,
-            (Some(installed), Some(skill)) if skill.version() > installed.version.as_ref() => {
+            (Some(installed), Some(available))
+                if self.renamed() || is_newer(available, installed) =>
+            {
                 Status::Outdated
             }
             (Some(_), Some(_)) => Status::UpToDate,
         }
     }
 
-    pub fn installed_version(&self) -> Option<&Version> {
-        self.installed.as_ref().and_then(|i| i.version.as_ref())
+    /// Installed under a name without its prefix: the next update renames it.
+    pub fn renamed(&self) -> bool {
+        self.key.as_ref().is_some_and(|key| key != &self.name)
     }
 
-    pub fn available_version(&self) -> Option<&Version> {
-        self.available.and_then(Skill::version)
+    pub fn source(&self) -> Option<&str> {
+        match (self.available, &self.installed) {
+            (Some(available), _) => Some(available.source.prefix()),
+            (None, Some(installed)) => Some(&installed.source),
+            (None, None) => None,
+        }
+    }
+
+    pub fn installed_label(&self) -> Option<String> {
+        self.installed.as_ref().map(Installed::label)
+    }
+
+    pub fn available_label(&self) -> Option<String> {
+        self.available.map(Available::label)
     }
 
     /// For an outdated skill: what an update would install, with the CHANGELOG entries it brings.
-    pub fn pending(&self) -> Result<Option<Pending<'a>>> {
-        let (Status::Outdated, Some(skill), Some(installed)) =
-            (self.status(), self.available, &self.installed)
+    pub fn pending(&self) -> Result<Option<Pending<'s, 'a>>> {
+        let (Status::Outdated, Some(available), Some(installed), Some(key)) =
+            (self.status(), self.available, &self.installed, &self.key)
         else {
             return Ok(None);
         };
-        let changes = match &installed.version {
-            Some(version) => skill.changelog()?.newer_than(version).to_vec(),
-            None => Vec::new(),
-        };
         Ok(Some(Pending {
-            skill,
+            available,
+            key: key.clone(),
             installed: installed.clone(),
             modified: self.modified,
-            changes,
+            changes: changes(available, installed)?,
         }))
     }
 }
 
+/// Whether the source has a newer version than the installed one.
+fn is_newer(available: &Available, installed: &Installed) -> bool {
+    match available.source.config.track {
+        Track::Frontmatter => available.version() > installed.version.as_ref(),
+        Track::Tree | Track::Tag => available.revision != installed.revision,
+    }
+}
+
+/// The CHANGELOG entries newer than the installed version. Skills from other repos rarely
+/// have a CHANGELOG fak can read: for them, a missing or unreadable one means no entries.
+fn changes(available: &Available, installed: &Installed) -> Result<Vec<Entry>> {
+    let Some(version) = &installed.version else {
+        return Ok(Vec::new());
+    };
+    match available.skill.changelog() {
+        Ok(changelog) => Ok(changelog.newer_than(version).to_vec()),
+        Err(e) if available.source.config.track == Track::Frontmatter => Err(e.into()),
+        Err(_) => Ok(Vec::new()),
+    }
+}
+
 /// An update waiting to happen.
-pub struct Pending<'a> {
-    /// The new version, in the repo.
-    pub skill: &'a Skill,
+pub struct Pending<'s, 'a> {
+    /// The new version, in its source.
+    pub available: &'s Available<'a>,
+    /// The state key it is installed under now.
+    pub key: String,
     /// What is installed now.
     pub installed: Installed,
     pub modified: bool,
@@ -103,41 +138,79 @@ pub struct Pending<'a> {
     pub changes: Vec<Entry>,
 }
 
-impl Pending<'_> {
+impl Pending<'_, '_> {
+    /// The name it will be installed under.
     pub fn name(&self) -> &str {
-        self.skill.name()
+        &self.available.name
     }
 }
 
-/// Every skill in the repo or installed in `scope`, sorted by name.
-pub fn collect<'a>(scope: &Scope, available: &'a [Skill]) -> Result<Vec<Row<'a>>> {
+/// Every skill the sources offer or that is installed in `scope`, sorted by name.
+pub fn collect<'s, 'a>(scope: &Scope, available: &'s [Available<'a>]) -> Result<Vec<Row<'s, 'a>>> {
     let state = State::load(&scope.state_path())?;
-    let by_name: BTreeMap<&str, &Skill> = available.iter().map(|s| (s.name(), s)).collect();
-    let names: BTreeSet<&str> = by_name
-        .keys()
-        .copied()
-        .chain(state.skills.keys().map(String::as_str))
+    let mut unmatched: Vec<&String> = state.skills.keys().collect();
+
+    let mut rows: Vec<Row> = available
+        .iter()
+        .map(|skill| {
+            // Its own name, or the record of the same skill from before prefixes.
+            let key = state.skills.get_key_value(&skill.name).or_else(|| {
+                state.skills.iter().find(|(_, i)| {
+                    i.source == skill.source.prefix() && i.skill == skill.skill.name()
+                })
+            });
+            let key = key.map(|(key, _)| key.clone());
+            unmatched.retain(|k| Some(*k) != key.as_ref());
+            row(scope, &state, skill.name.clone(), key, Some(skill))
+        })
         .collect();
 
-    names
-        .into_iter()
-        .map(|name| {
-            let installed = state.skills.get(name).cloned();
-            let dir = scope.skill_dir(name);
-            let present = files::exists(&dir);
-            let modified = match &installed {
-                Some(i) if present => is_modified(&dir, &i.hash),
-                _ => false,
-            };
-            Ok(Row {
-                name: name.to_owned(),
-                available: by_name.get(name).copied(),
-                installed,
-                present,
-                modified,
-            })
+    for key in unmatched {
+        rows.push(row(scope, &state, key.clone(), Some(key.clone()), None));
+    }
+    rows.sort_by(|a, b| a.name.cmp(&b.name));
+    Ok(rows)
+}
+
+fn row<'s, 'a>(
+    scope: &Scope,
+    state: &State,
+    name: String,
+    key: Option<String>,
+    available: Option<&'s Available<'a>>,
+) -> Row<'s, 'a> {
+    let installed = key.as_ref().and_then(|k| state.skills.get(k)).cloned();
+    let dir = scope.skill_dir(key.as_deref().unwrap_or(&name));
+    let present = files::exists(&dir);
+    let modified = match &installed {
+        Some(i) if present => is_modified(&dir, &i.hash),
+        _ => false,
+    };
+    Row {
+        name,
+        key,
+        available,
+        installed,
+        present,
+        modified,
+    }
+}
+
+/// The row a name designates: its installed name, its state key, or its name in its source
+/// when only one row has it.
+pub fn find<'r, 's, 'a>(rows: &'r [Row<'s, 'a>], name: &str) -> Option<&'r Row<'s, 'a>> {
+    rows.iter()
+        .find(|r| r.name == name || r.key.as_deref() == Some(name))
+        .or_else(|| {
+            let mut by_skill = rows.iter().filter(|r| {
+                r.available.is_some_and(|a| a.skill.name() == name)
+                    || r.installed.as_ref().is_some_and(|i| i.skill == name)
+            });
+            match (by_skill.next(), by_skill.next()) {
+                (Some(one), None) => Some(one),
+                _ => None,
+            }
         })
-        .collect()
 }
 
 /// Whether an installed skill's files differ from what fak installed.

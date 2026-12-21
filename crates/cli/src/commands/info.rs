@@ -1,28 +1,40 @@
 use anyhow::Result;
+use fak_core::{DEFAULT_SOURCE, changelog::Changelog};
 
 use crate::{
-    repo::Repo,
-    repo::VERSIONED,
     scope::Scope,
+    source::{self, Catalog},
     status::{self, Status},
     ui::{self, BOLD, CYAN, DIM, GREEN, YELLOW},
 };
 
-pub fn run(scope: &Scope, repo: &Repo, name: &str) -> Result<()> {
-    let skills = repo.skills()?;
-    let skill = Repo::find(&skills, &[name.to_owned()])?[0];
-    let changelog = skill.changelog()?;
+pub fn run(scope: &Scope, catalog: &Catalog, name: &str) -> Result<()> {
+    let skills = catalog.skills();
+    let available = source::find(&skills, name)?;
     let row = status::collect(scope, &skills)?
         .into_iter()
-        .find(|r| r.name == name)
-        .expect("a skill of the repo always has a row");
+        .find(|r| r.name == available.name)
+        .expect("every available skill has a row");
 
     anstream::println!(
         "{} {}",
-        ui::paint(BOLD, skill.name()),
-        ui::paint(CYAN, skill.version().expect(VERSIONED))
+        ui::paint(BOLD, &available.name),
+        ui::paint(CYAN, available.label())
     );
-    println!("{}\n", skill.manifest.description);
+    println!("{}\n", available.skill.manifest.description);
+    if available.source.prefix() != DEFAULT_SOURCE {
+        anstream::println!(
+            "{}\n",
+            ui::paint(
+                DIM,
+                format!(
+                    "From source {} ({}), not reviewed by fefou-ai-kit",
+                    available.source.prefix(),
+                    available.source.config.url
+                )
+            )
+        );
+    }
 
     match &row.installed {
         None => anstream::println!("Not installed in {scope}"),
@@ -39,15 +51,32 @@ pub fn run(scope: &Scope, repo: &Repo, name: &str) -> Result<()> {
         }
     }
 
-    // Versions an update would bring get a marker.
-    let new_count = match (&row.installed, row.status()) {
+    // Skills from other sources often have no CHANGELOG fak can read.
+    let changelog = match available.skill.changelog() {
+        Ok(changelog) => changelog,
+        Err(e) if available.source.prefix() == DEFAULT_SOURCE => return Err(e.into()),
+        Err(_) => {
+            anstream::println!("\n{}", ui::paint(DIM, "No CHANGELOG."));
+            return Ok(());
+        }
+    };
+    print_changelog(&changelog, new_count(&row, &changelog));
+    Ok(())
+}
+
+/// How many of the newest entries an update would bring.
+fn new_count(row: &status::Row, changelog: &Changelog) -> usize {
+    match (&row.installed, row.status()) {
         (Some(installed), Status::Outdated) => installed
             .version
             .as_ref()
             .map_or(0, |version| changelog.newer_than(version).len()),
         _ => 0,
-    };
+    }
+}
 
+/// Every entry, those an update would bring marked `new`.
+fn print_changelog(changelog: &Changelog, new_count: usize) {
     anstream::println!("\n{}", ui::paint(BOLD, "Changelog"));
     for (index, entry) in changelog.entries().iter().enumerate() {
         let marker = if index < new_count {
@@ -62,5 +91,4 @@ pub fn run(scope: &Scope, repo: &Repo, name: &str) -> Result<()> {
         );
         println!("{}", entry.body);
     }
-    Ok(())
 }

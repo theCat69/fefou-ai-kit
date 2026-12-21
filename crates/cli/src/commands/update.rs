@@ -8,15 +8,13 @@
 
 use anyhow::{Result, bail};
 use dialoguer::{Confirm, MultiSelect, theme::ColorfulTheme};
-use fak_core::state::{Installed, State};
+use fak_core::state::State;
 
-use super::outdated::print_pending;
+use super::{outdated::print_pending, place};
 use crate::{
-    repo::Repo,
-    repo::VERSIONED,
     scope::Scope,
+    source::Catalog,
     status::{self, Pending, Status},
-    store,
     ui::{self, BOLD, CYAN, DIM, GREEN},
 };
 
@@ -26,8 +24,8 @@ pub struct Options {
     pub force: bool,
 }
 
-pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Result<()> {
-    let skills = repo.skills()?;
+pub fn run(scope: &Scope, catalog: &Catalog, names: &[String], opts: &Options) -> Result<()> {
+    let skills = catalog.skills();
     let rows = status::collect(scope, &skills)?;
     let interactive = ui::interactive() && !opts.yes;
     let theme = ColorfulTheme::default();
@@ -40,9 +38,10 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Resu
         }
     } else {
         for name in names {
-            let Some(row) = rows.iter().find(|r| &r.name == name) else {
+            let Some(row) = status::find(&rows, name) else {
                 bail!("unknown skill `{name}`");
             };
+            let name = &row.name;
             match row.status() {
                 Status::Outdated => pending.extend(row.pending()?),
                 Status::NotInstalled => {
@@ -93,7 +92,7 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Resu
                     "{} {} → {}",
                     p.name(),
                     p.installed.label(),
-                    p.skill.version().expect(VERSIONED)
+                    p.available.label()
                 )
             })
             .collect();
@@ -127,8 +126,7 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Resu
     };
 
     // 3. Apply.
-    let state_path = scope.state_path();
-    let mut state = State::load(&state_path)?;
+    let mut state = State::load(&scope.state_path())?;
     for p in selected {
         let name = p.name();
         if p.modified && !opts.force && !confirm_overwrite(name, interactive, &theme)? {
@@ -138,29 +136,14 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Resu
             continue;
         }
 
-        let placed = store::put_in_place(scope, name, &p.skill.dir, true)?;
-        state.skills.insert(
-            name.to_owned(),
-            Installed {
-                source: p.installed.source.clone(),
-                skill: p.installed.skill.clone(),
-                version: p.skill.version().cloned(),
-                revision: String::new(),
-                commit: repo.commit.clone(),
-                hash: placed.hash,
-                installed_at: ui::now(),
-                pinned: p.installed.pinned,
-                previous: placed.backed_up.then(|| p.installed.to_backup()),
-            },
-        );
-        state.save(&state_path)?;
+        place(scope, &mut state, p.available, Some(&p.key), true)?;
 
         anstream::println!(
             "{} {} {} → {}",
             ui::paint(GREEN, "updated"),
             ui::paint(BOLD, name),
             ui::paint(DIM, p.installed.label()),
-            ui::paint(CYAN, p.skill.version().expect(VERSIONED))
+            ui::paint(CYAN, p.available.label())
         );
     }
     Ok(())

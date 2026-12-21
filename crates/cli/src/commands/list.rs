@@ -1,27 +1,28 @@
 use anyhow::Result;
-use fak_core::Version;
 use serde::Serialize;
 
 use crate::{
-    repo::Repo,
     scope::Scope,
+    source::Catalog,
     status::{self, Row, Status},
     ui::{self, BOLD, DIM, GREEN, RED, YELLOW},
 };
 
-/// One line of `fak list --json`.
+/// One line of `fak list --json`. Versions are `metadata.version`, or a skill's short git
+/// revision when it has none.
 #[derive(Serialize)]
 struct JsonRow<'a> {
     name: &'a str,
-    installed: Option<&'a Version>,
-    available: Option<&'a Version>,
+    source: Option<&'a str>,
+    installed: Option<String>,
+    available: Option<String>,
     status: &'static str,
     modified: bool,
     pinned: bool,
 }
 
-pub fn run(scope: &Scope, repo: &Repo, json: bool) -> Result<()> {
-    let skills = repo.skills()?;
+pub fn run(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
+    let skills = catalog.skills();
     let rows = status::collect(scope, &skills)?;
 
     if json {
@@ -29,8 +30,9 @@ pub fn run(scope: &Scope, repo: &Repo, json: bool) -> Result<()> {
             .iter()
             .map(|row| JsonRow {
                 name: &row.name,
-                installed: row.installed_version(),
-                available: row.available_version(),
+                source: row.source(),
+                installed: row.installed_label(),
+                available: row.available_label(),
                 status: row.status().label(),
                 modified: row.modified,
                 pinned: row.installed.as_ref().is_some_and(|i| i.pinned),
@@ -41,30 +43,36 @@ pub fn run(scope: &Scope, repo: &Repo, json: bool) -> Result<()> {
     }
 
     print_table(&rows);
+    let commits: Vec<String> = catalog
+        .sources
+        .iter()
+        .map(|s| format!("{} at {}", s.prefix(), &s.commit[..7]))
+        .collect();
     anstream::println!(
         "\n{}",
-        ui::paint(DIM, format!("{scope} · repo at {}", &repo.commit[..7]))
+        ui::paint(DIM, format!("{scope} · {}", commits.join(", ")))
     );
     Ok(())
 }
 
 fn print_table(rows: &[Row]) {
-    let version = |v: Option<&Version>| v.map_or("-".to_owned(), Version::to_string);
-    let lines: Vec<[String; 4]> = rows
+    let or_dash = |label: Option<String>| label.unwrap_or_else(|| "-".to_owned());
+    let lines: Vec<[String; 5]> = rows
         .iter()
         .map(|row| {
             [
                 row.name.clone(),
-                version(row.installed_version()),
-                version(row.available_version()),
+                row.source().unwrap_or("-").to_owned(),
+                or_dash(row.installed_label()),
+                or_dash(row.available_label()),
                 status_text(row),
             ]
         })
         .collect();
 
-    let header = ["SKILL", "INSTALLED", "AVAILABLE", "STATUS"];
+    let header = ["SKILL", "SOURCE", "INSTALLED", "AVAILABLE", "STATUS"];
     // Widest cell of each column, header included. The last column is not padded.
-    let widths: [usize; 3] = std::array::from_fn(|col| {
+    let widths: [usize; 4] = std::array::from_fn(|col| {
         lines
             .iter()
             .map(|l| l[col].len())
@@ -72,11 +80,12 @@ fn print_table(rows: &[Row]) {
     });
 
     anstream::println!(
-        "{}  {}  {}  {}",
+        "{}  {}  {}  {}  {}",
         ui::cell(BOLD, header[0], widths[0]),
         ui::cell(BOLD, header[1], widths[1]),
         ui::cell(BOLD, header[2], widths[2]),
-        ui::paint(BOLD, header[3]),
+        ui::cell(BOLD, header[3], widths[3]),
+        ui::paint(BOLD, header[4]),
     );
     for (row, line) in rows.iter().zip(&lines) {
         let style = match (row.status(), row.modified) {
@@ -86,11 +95,12 @@ fn print_table(rows: &[Row]) {
             (Status::NotInstalled, _) => DIM,
         };
         anstream::println!(
-            "{}  {}  {}  {}",
+            "{}  {}  {}  {}  {}",
             ui::cell(BOLD, &line[0], widths[0]),
-            ui::cell(Default::default(), &line[1], widths[1]),
+            ui::cell(DIM, &line[1], widths[1]),
             ui::cell(Default::default(), &line[2], widths[2]),
-            ui::paint(style, &line[3]),
+            ui::cell(Default::default(), &line[3], widths[3]),
+            ui::paint(style, &line[4]),
         );
     }
 }
@@ -102,6 +112,9 @@ fn status_text(row: &Row) -> String {
     }
     if row.installed.as_ref().is_some_and(|i| i.pinned) {
         text.push_str(", pinned");
+    }
+    if let Some(key) = row.key.as_ref().filter(|_| row.renamed()) {
+        text.push_str(&format!(", installed as {key}"));
     }
     text
 }

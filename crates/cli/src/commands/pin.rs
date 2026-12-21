@@ -1,6 +1,7 @@
 use anyhow::{Result, bail};
 use fak_core::state::State;
 
+use super::state_key;
 use crate::{
     scope::Scope,
     ui::{self, BOLD},
@@ -10,9 +11,11 @@ use crate::{
 pub fn run(scope: &Scope, name: &str, pinned: bool) -> Result<()> {
     let state_path = scope.state_path();
     let mut state = State::load(&state_path)?;
-    let Some(installed) = state.skills.get_mut(name) else {
+    let Some(key) = state_key(&state, name) else {
         bail!("{name} is not installed in {scope}");
     };
+    let name = key.as_str();
+    let installed = state.skills.get_mut(name).expect("state_key returns a key");
 
     let skill = ui::paint(BOLD, name);
     match (installed.pinned, pinned) {

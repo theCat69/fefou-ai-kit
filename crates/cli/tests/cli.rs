@@ -50,6 +50,7 @@ impl Env {
             .env("FAK_REPO", format!("file://{}", self.upstream().display()))
             .env("FAK_CACHE_DIR", self.tmp.path().join("cache"))
             .env("CLAUDE_CONFIG_DIR", self.claude())
+            .env("FAK_CONFIG_DIR", self.tmp.path().join("config"))
             .env("NO_COLOR", "1");
         cmd
     }
@@ -126,17 +127,17 @@ fn list_shows_available_skills() {
 fn install_copies_files_and_records_state() {
     let env = Env::new();
     let out = env.stdout(&["install", "alpha", "beta"]);
-    assert!(out.contains("installed alpha 1.0.0"), "{out}");
+    assert!(out.contains("installed fak-alpha 1.0.0"), "{out}");
 
     let skills = env.claude().join("skills");
-    assert!(skills.join("alpha/SKILL.md").is_file());
-    assert!(skills.join("beta/scripts/run.sh").is_file());
+    assert!(skills.join("fak-alpha/SKILL.md").is_file());
+    assert!(skills.join("fak-beta/scripts/run.sh").is_file());
     assert!(!skills.join(".fak-new-alpha").exists());
 
     let state = env.state(&env.claude());
-    assert_eq!(state["skills"]["alpha"]["version"], "1.0.0");
+    assert_eq!(state["skills"]["fak-alpha"]["version"], "1.0.0");
     assert!(
-        state["skills"]["beta"]["hash"]
+        state["skills"]["fak-beta"]["hash"]
             .as_str()
             .unwrap()
             .starts_with("sha256:")
@@ -155,7 +156,7 @@ fn unknown_skill_installs_nothing() {
     let env = Env::new();
     let err = env.stderr_of_failure(&["install", "alpha", "nope"]);
     assert!(err.contains("unknown skill `nope`"), "{err}");
-    assert!(!env.claude().join("skills/alpha").exists());
+    assert!(!env.claude().join("skills/fak-alpha").exists());
 }
 
 #[test]
@@ -181,36 +182,36 @@ fn new_version_upstream_shows_as_outdated() {
     assert!(info.contains("- Better."), "{info}");
 
     let out = env.stdout(&["install", "alpha"]);
-    assert!(out.contains("run `fak update alpha`"), "{out}");
+    assert!(out.contains("run `fak update fak-alpha`"), "{out}");
 }
 
 #[test]
 fn local_edits_are_detected_and_protect_uninstall() {
     let env = Env::new();
     env.stdout(&["install", "alpha"]);
-    fs::write(env.claude().join("skills/alpha/SKILL.md"), "my edits").unwrap();
+    fs::write(env.claude().join("skills/fak-alpha/SKILL.md"), "my edits").unwrap();
 
     assert!(env.stdout(&["list"]).contains("modified locally"));
 
     let err = env.stderr_of_failure(&["uninstall", "alpha"]);
     assert!(err.contains("modified locally"), "{err}");
-    assert!(env.claude().join("skills/alpha").exists());
+    assert!(env.claude().join("skills/fak-alpha").exists());
 
     env.stdout(&["uninstall", "--force", "alpha"]);
-    assert!(!env.claude().join("skills/alpha").exists());
+    assert!(!env.claude().join("skills/fak-alpha").exists());
     assert_eq!(env.state(&env.claude())["skills"], serde_json::json!({}));
 }
 
 #[test]
 fn folders_not_installed_by_fak_are_left_alone() {
     let env = Env::new();
-    let mine = env.claude().join("skills/alpha");
+    let mine = env.claude().join("skills/fak-alpha");
     fs::create_dir_all(&mine).unwrap();
     fs::write(mine.join("SKILL.md"), "hand-made").unwrap();
 
     let err = env.stderr_of_failure(&["install", "alpha"]);
     assert!(err.contains("not installed by fak"), "{err}");
-    let err = env.stderr_of_failure(&["uninstall", "alpha"]);
+    let err = env.stderr_of_failure(&["uninstall", "fak-alpha"]);
     assert!(err.contains("not installed by fak"), "{err}");
     assert_eq!(
         fs::read_to_string(mine.join("SKILL.md")).unwrap(),
@@ -237,12 +238,12 @@ fn project_scope_installs_at_the_git_root() {
         .success();
 
     let project_claude = env.project().join(".claude");
-    assert!(project_claude.join("skills/beta/SKILL.md").is_file());
+    assert!(project_claude.join("skills/fak-beta/SKILL.md").is_file());
     assert_eq!(
-        env.state(&project_claude)["skills"]["beta"]["version"],
+        env.state(&project_claude)["skills"]["fak-beta"]["version"],
         "0.1.0"
     );
-    assert!(!env.claude().join("skills/beta").exists());
+    assert!(!env.claude().join("skills/fak-beta").exists());
 }
 
 #[test]
@@ -254,9 +255,9 @@ fn list_json_is_machine_readable() {
     assert_eq!(
         rows,
         serde_json::json!([
-            { "name": "alpha", "installed": null, "available": "1.0.0",
+            { "name": "fak-alpha", "source": "fak", "installed": null, "available": "1.0.0",
               "status": "not installed", "modified": false, "pinned": false },
-            { "name": "beta", "installed": "0.1.0", "available": "0.1.0",
+            { "name": "fak-beta", "source": "fak", "installed": "0.1.0", "available": "0.1.0",
               "status": "up to date", "modified": false, "pinned": false },
         ])
     );
@@ -292,13 +293,13 @@ fn outdated_lists_changes_since_installed_version() {
 
     env.release_alpha_1_1();
     let out = env.stdout(&["--refresh", "outdated"]);
-    assert!(out.contains("alpha 1.0.0 → 1.1.0"), "{out}");
+    assert!(out.contains("fak-alpha 1.0.0 → 1.1.0"), "{out}");
     assert!(out.contains("- Better."), "{out}");
     assert!(!out.contains("First version"), "{out}");
     assert!(!out.contains("beta"), "{out}");
 
     let json: Value = serde_json::from_str(&env.stdout(&["outdated", "--json"])).unwrap();
-    assert_eq!(json[0]["name"], "alpha");
+    assert_eq!(json[0]["name"], "fak-alpha");
     assert_eq!(json[0]["changes"][0]["version"], "1.1.0");
     assert_eq!(json[0]["changes"].as_array().unwrap().len(), 1);
 }
@@ -313,7 +314,7 @@ fn update_without_terminal_needs_a_choice() {
     assert!(err.contains("fak update --all"), "{err}");
     let err = env.stderr_of_failure(&["update", "alpha"]);
     assert!(err.contains("--yes"), "{err}");
-    assert_eq!(env.installed_version("alpha"), "1.0.0");
+    assert_eq!(env.installed_version("fak-alpha"), "1.0.0");
 }
 
 #[test]
@@ -323,15 +324,15 @@ fn update_replaces_files_and_keeps_a_backup() {
     env.release_alpha_1_1();
 
     let out = env.stdout(&["--refresh", "update", "--yes"]);
-    assert!(out.contains("updated alpha 1.0.0 → 1.1.0"), "{out}");
-    assert!(env.skill_md("alpha").contains("version: 1.1.0"));
+    assert!(out.contains("updated fak-alpha 1.0.0 → 1.1.0"), "{out}");
+    assert!(env.skill_md("fak-alpha").contains("version: 1.1.0"));
 
     let state = env.state(&env.claude());
-    assert_eq!(state["skills"]["alpha"]["version"], "1.1.0");
-    assert_eq!(state["skills"]["alpha"]["previous"]["version"], "1.0.0");
+    assert_eq!(state["skills"]["fak-alpha"]["version"], "1.1.0");
+    assert_eq!(state["skills"]["fak-alpha"]["previous"]["version"], "1.0.0");
 
     // The backup lives outside skills/, where Claude Code won't load it.
-    let backup = env.claude().join("fefou-ai-kit/backups/alpha/SKILL.md");
+    let backup = env.claude().join("fefou-ai-kit/backups/fak-alpha/SKILL.md");
     assert!(
         fs::read_to_string(backup)
             .unwrap()
@@ -341,7 +342,7 @@ fn update_replaces_files_and_keeps_a_backup() {
         .unwrap()
         .map(|e| e.unwrap().file_name())
         .collect();
-    assert_eq!(in_skills, ["alpha"]);
+    assert_eq!(in_skills, ["fak-alpha"]);
 
     assert!(env.stdout(&["list"]).contains("up to date"));
 }
@@ -354,23 +355,29 @@ fn pinned_skills_are_skipped_by_update_all_but_not_by_name() {
     env.release_alpha_1_1();
 
     let out = env.stdout(&["--refresh", "update", "--all", "--yes"]);
-    assert!(out.contains("skipping alpha: pinned"), "{out}");
-    assert_eq!(env.installed_version("alpha"), "1.0.0");
+    assert!(out.contains("skipping fak-alpha: pinned"), "{out}");
+    assert_eq!(env.installed_version("fak-alpha"), "1.0.0");
     assert!(env.stdout(&["list"]).contains("outdated, pinned"));
 
     env.stdout(&["update", "alpha", "--yes"]);
-    assert_eq!(env.installed_version("alpha"), "1.1.0");
-    assert_eq!(env.state(&env.claude())["skills"]["alpha"]["pinned"], true);
+    assert_eq!(env.installed_version("fak-alpha"), "1.1.0");
+    assert_eq!(
+        env.state(&env.claude())["skills"]["fak-alpha"]["pinned"],
+        true
+    );
 
     env.stdout(&["unpin", "alpha"]);
-    assert_eq!(env.state(&env.claude())["skills"]["alpha"]["pinned"], false);
+    assert_eq!(
+        env.state(&env.claude())["skills"]["fak-alpha"]["pinned"],
+        false
+    );
 }
 
 #[test]
 fn modified_skills_are_skipped_unless_forced() {
     let env = Env::new();
     env.stdout(&["install", "alpha"]);
-    let path = env.claude().join("skills/alpha/SKILL.md");
+    let path = env.claude().join("skills/fak-alpha/SKILL.md");
     fs::write(&path, "my edits").unwrap();
     env.release_alpha_1_1();
 
@@ -380,15 +387,15 @@ fn modified_skills_are_skipped_unless_forced() {
         .assert()
         .success();
     let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
-    assert!(err.contains("skipped alpha: modified locally"), "{err}");
-    assert_eq!(env.skill_md("alpha"), "my edits");
+    assert!(err.contains("skipped fak-alpha: modified locally"), "{err}");
+    assert_eq!(env.skill_md("fak-alpha"), "my edits");
 
     env.stdout(&["update", "--yes", "--force"]);
-    assert_eq!(env.installed_version("alpha"), "1.1.0");
+    assert_eq!(env.installed_version("fak-alpha"), "1.1.0");
 
     // The edits were not lost: rollback brings them back, still flagged as modified.
     env.stdout(&["rollback", "alpha"]);
-    assert_eq!(env.skill_md("alpha"), "my edits");
+    assert_eq!(env.skill_md("fak-alpha"), "my edits");
     assert!(env.stdout(&["list"]).contains("modified locally"));
 }
 
@@ -403,15 +410,15 @@ fn rollback_swaps_and_can_be_undone() {
     env.stdout(&["--refresh", "update", "alpha", "--yes"]);
 
     let out = env.stdout(&["rollback", "alpha"]);
-    assert!(out.contains("rolled back alpha 1.1.0 → 1.0.0"), "{out}");
-    assert!(out.contains("fak pin alpha"), "{out}");
-    assert!(env.skill_md("alpha").contains("version: 1.0.0"));
-    assert_eq!(env.installed_version("alpha"), "1.0.0");
+    assert!(out.contains("rolled back fak-alpha 1.1.0 → 1.0.0"), "{out}");
+    assert!(out.contains("fak pin fak-alpha"), "{out}");
+    assert!(env.skill_md("fak-alpha").contains("version: 1.0.0"));
+    assert_eq!(env.installed_version("fak-alpha"), "1.0.0");
     assert!(env.stdout(&["list"]).contains("outdated"));
 
     env.stdout(&["rollback", "alpha"]);
-    assert!(env.skill_md("alpha").contains("version: 1.1.0"));
-    assert_eq!(env.installed_version("alpha"), "1.1.0");
+    assert!(env.skill_md("fak-alpha").contains("version: 1.1.0"));
+    assert_eq!(env.installed_version("fak-alpha"), "1.1.0");
 }
 
 #[test]
@@ -422,21 +429,21 @@ fn uninstall_also_removes_the_backup() {
     env.stdout(&["--refresh", "update", "--yes"]);
 
     env.stdout(&["uninstall", "alpha"]);
-    assert!(!env.claude().join("fefou-ai-kit/backups/alpha").exists());
+    assert!(!env.claude().join("fefou-ai-kit/backups/fak-alpha").exists());
 }
 
 #[test]
 fn naming_a_skill_twice_keeps_the_right_backup() {
     let env = Env::new();
     env.stdout(&["install", "alpha", "alpha"]);
-    fs::write(env.claude().join("skills/alpha/SKILL.md"), "my edits").unwrap();
+    fs::write(env.claude().join("skills/fak-alpha/SKILL.md"), "my edits").unwrap();
     env.release_alpha_1_1();
 
     let out = env.stdout(&["--refresh", "update", "alpha", "alpha", "--yes", "--force"]);
-    assert_eq!(out.matches("updated alpha").count(), 1, "{out}");
+    assert_eq!(out.matches("updated fak-alpha").count(), 1, "{out}");
 
     env.stdout(&["rollback", "alpha"]);
-    assert_eq!(env.skill_md("alpha"), "my edits");
+    assert_eq!(env.skill_md("fak-alpha"), "my edits");
 }
 
 #[cfg(unix)]
@@ -444,7 +451,7 @@ fn naming_a_skill_twice_keeps_the_right_backup() {
 fn a_symlink_in_one_installed_skill_does_not_break_the_others() {
     let env = Env::new();
     env.stdout(&["install", "alpha", "beta"]);
-    let link = env.claude().join("skills/alpha/notes");
+    let link = env.claude().join("skills/fak-alpha/notes");
     std::os::unix::fs::symlink(env.tmp.path(), link).unwrap();
 
     let out = env.fak().arg("list").assert().success();
@@ -484,4 +491,219 @@ fn a_relative_repo_path_is_resolved_from_the_working_folder() {
     // The same repo is recognized next time: no new download.
     let (_, err) = run();
     assert!(!err.contains("Downloading"), "{err}");
+}
+
+// ---- Other sources (#3) ----
+
+impl Env {
+    /// A second repo, `other`, grouping skills in category folders like mattpocock/skills,
+    /// without versions or CHANGELOGs. fefou-ai-kit lists it as source `matt`, `grilling` only.
+    fn with_other_source(&self) -> &Self {
+        for (path, name) in [
+            ("productivity/grilling", "grilling"),
+            ("engineering/tdd", "tdd"),
+        ] {
+            self.write_other_skill(path, name, "First text.");
+        }
+        self.git_in(&self.other(), &["init", "--quiet", "-b", "main"]);
+        self.commit_in(&self.other(), "initial");
+
+        self.write_sources(&format!(
+            r#"{{"sources": [{{"prefix": "matt", "url": "file://{}", "include": ["grilling"]}}]}}"#,
+            self.other().display()
+        ));
+        self
+    }
+
+    fn other(&self) -> PathBuf {
+        self.tmp.path().join("other")
+    }
+
+    fn write_other_skill(&self, path: &str, name: &str, body: &str) {
+        let dir = self.other().join("skills").join(path);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("SKILL.md"),
+            format!("---\nname: {name}\ndescription: The {name} skill.\n---\n\n{body}\n"),
+        )
+        .unwrap();
+    }
+
+    fn write_sources(&self, json: &str) {
+        fs::write(self.upstream().join("sources.json"), json).unwrap();
+        self.commit("sources");
+    }
+
+    fn commit_in(&self, repo: &Path, message: &str) {
+        self.git_in(repo, &["add", "-A"]);
+        self.git_in(
+            repo,
+            &[
+                "-c",
+                "user.name=test",
+                "-c",
+                "user.email=test@example.com",
+                "-c",
+                "commit.gpgsign=false",
+                "commit",
+                "--quiet",
+                "-m",
+                message,
+            ],
+        );
+    }
+
+    fn git_in(&self, repo: &Path, args: &[&str]) {
+        let status = StdCommand::new("git")
+            .args(args)
+            .current_dir(repo)
+            .status()
+            .unwrap();
+        assert!(status.success(), "git {args:?} failed");
+    }
+}
+
+#[test]
+fn other_sources_offer_their_filtered_skills_with_a_prefix() {
+    let env = Env::new();
+    env.with_other_source();
+
+    let rows: Value = serde_json::from_str(&env.stdout(&["list", "--json"])).unwrap();
+    let names: Vec<_> = rows
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| (r["name"].as_str().unwrap(), r["source"].as_str().unwrap()))
+        .collect();
+    // `tdd` is not in the `include` list.
+    assert_eq!(
+        names,
+        [
+            ("fak-alpha", "fak"),
+            ("fak-beta", "fak"),
+            ("matt-grilling", "matt")
+        ]
+    );
+    // No version: the short git revision of the skill folder stands in.
+    assert_eq!(rows[2]["available"].as_str().unwrap().len(), 7);
+
+    let out = env.stdout(&["install", "grilling"]);
+    assert!(out.contains("installed matt-grilling"), "{out}");
+    assert!(out.contains("not reviewed by fefou-ai-kit"), "{out}");
+
+    // The name matches the folder Claude Code loads it from; the rest is untouched.
+    let skill_md = env.skill_md("matt-grilling");
+    assert!(
+        skill_md.starts_with("---\nname: matt-grilling\n"),
+        "{skill_md}"
+    );
+    assert!(skill_md.ends_with("First text.\n"), "{skill_md}");
+
+    let state = env.state(&env.claude());
+    let record = &state["skills"]["matt-grilling"];
+    assert_eq!(record["source"], "matt");
+    assert_eq!(record["skill"], "grilling");
+    assert!(record.get("version").is_none(), "{record}");
+    assert_eq!(record["revision"].as_str().unwrap().len(), 40);
+}
+
+#[test]
+fn a_skill_from_another_source_is_outdated_only_when_its_folder_changes() {
+    let env = Env::new();
+    env.with_other_source();
+    env.stdout(&["install", "matt-grilling"]);
+    let installed = env.state(&env.claude())["skills"]["matt-grilling"]["revision"].clone();
+
+    // A change elsewhere in the repo does not concern grilling.
+    env.write_other_skill("engineering/tdd", "tdd", "Second text.");
+    env.commit_in(&env.other(), "tdd");
+    assert!(env.stdout(&["--refresh", "list"]).contains("up to date"));
+
+    env.write_other_skill("productivity/grilling", "grilling", "Second text.");
+    env.commit_in(&env.other(), "grilling");
+    let out = env.stdout(&["--refresh", "outdated"]);
+    assert!(out.contains("matt-grilling"), "{out}");
+
+    env.stdout(&["update", "--yes"]);
+    assert!(env.skill_md("matt-grilling").contains("Second text."));
+    let state = env.state(&env.claude());
+    assert_ne!(state["skills"]["matt-grilling"]["revision"], installed);
+    assert_eq!(
+        state["skills"]["matt-grilling"]["previous"]["revision"],
+        installed
+    );
+}
+
+#[test]
+fn the_user_file_can_disable_a_source() {
+    let env = Env::new();
+    env.with_other_source();
+    let config = env.tmp.path().join("config");
+    fs::create_dir_all(&config).unwrap();
+    fs::write(
+        config.join("sources.json"),
+        r#"{"sources": [{"prefix": "matt", "url": "x", "disabled": true}]}"#,
+    )
+    .unwrap();
+
+    let out = env.stdout(&["list"]);
+    assert!(!out.contains("matt-grilling"), "{out}");
+}
+
+#[test]
+fn a_name_in_several_sources_must_be_prefixed() {
+    let env = Env::new();
+    env.with_other_source();
+    env.write_other_skill("misc/alpha", "alpha", "Other alpha.");
+    env.commit_in(&env.other(), "alpha");
+    env.write_sources(&format!(
+        r#"{{"sources": [{{"prefix": "matt", "url": "file://{}"}}]}}"#,
+        env.other().display()
+    ));
+
+    let err = env.stderr_of_failure(&["install", "alpha"]);
+    assert!(err.contains("use fak-alpha or matt-alpha"), "{err}");
+    env.stdout(&["install", "matt-alpha"]);
+}
+
+#[test]
+fn skills_installed_before_prefixes_are_renamed_by_their_next_update() {
+    let env = Env::new();
+    // What an older fak left: folder and key `alpha`, in a schema 1 state file.
+    let old = env.claude().join("skills/alpha");
+    fs::create_dir_all(old.parent().unwrap()).unwrap();
+    fak_core::files::copy_dir(&env.upstream().join("skills/alpha"), &old).unwrap();
+    let hash = fak_core::files::hash_dir(&old).unwrap();
+    fs::write(
+        env.claude().join("fefou-ai-kit.json"),
+        format!(
+            r#"{{"schema": 1, "skills": {{"alpha": {{"version": "1.0.0", "commit": "c", "hash": "{hash}", "installed_at": "t", "pinned": true}}}}}}"#
+        ),
+    )
+    .unwrap();
+
+    let out = env.stdout(&["list"]);
+    assert!(
+        out.contains("outdated, pinned, installed as alpha"),
+        "{out}"
+    );
+
+    let out = env.stdout(&["update", "alpha", "--yes"]);
+    assert!(out.contains("updated fak-alpha"), "{out}");
+    assert!(!old.exists());
+    assert!(env.skill_md("fak-alpha").contains("name: fak-alpha"));
+
+    let state = env.state(&env.claude());
+    assert_eq!(state["schema"], 2);
+    assert!(state["skills"].get("alpha").is_none(), "{state}");
+    assert_eq!(state["skills"]["fak-alpha"]["pinned"], true);
+    assert_eq!(
+        state["skills"]["fak-alpha"]["previous"]["hash"],
+        hash.as_str()
+    );
+    assert!(env.stdout(&["list"]).contains("up to date"));
+
+    // The old files are the backup, under the new name.
+    env.stdout(&["rollback", "fak-alpha"]);
+    assert!(env.skill_md("fak-alpha").contains("name: alpha"));
 }

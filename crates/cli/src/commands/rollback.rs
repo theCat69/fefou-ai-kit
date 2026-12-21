@@ -4,6 +4,7 @@ use fak_core::{
     state::{Installed, State},
 };
 
+use super::state_key;
 use crate::{
     scope::Scope,
     store,
@@ -15,9 +16,11 @@ use crate::{
 pub fn run(scope: &Scope, name: &str) -> Result<()> {
     let state_path = scope.state_path();
     let mut state = State::load(&state_path)?;
-    let Some(current) = state.skills.get(name).cloned() else {
+    let Some(key) = state_key(&state, name) else {
         bail!("{name} is not installed in {scope}");
     };
+    let name = key.as_str();
+    let current = state.skills[name].clone();
     let Some(previous) = current.previous.clone() else {
         bail!("{name} has no earlier version to go back to");
     };
