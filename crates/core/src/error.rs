@@ -3,7 +3,9 @@ use std::{
     path::{Path, PathBuf},
 };
 
-use crate::{changelog::ChangelogError, skill::ManifestError, state::StateError};
+use crate::{
+    changelog::ChangelogError, skill::ManifestError, sources::SourcesError, state::StateError,
+};
 
 /// Errors from reading skills and state files.
 ///
@@ -30,6 +32,12 @@ pub enum Error {
         path: PathBuf,
         #[source]
         source: ChangelogError,
+    },
+    #[error("invalid source list {}", path.display())]
+    Sources {
+        path: PathBuf,
+        #[source]
+        source: SourcesError,
     },
     #[error("invalid state file {}", path.display())]
     State {
