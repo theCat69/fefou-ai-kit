@@ -10,3 +10,4 @@ The answer is a commit message following the Conventional Commits spec:
 - The whole first line is 72 characters or fewer.
 - If there is a body, a blank line separates it from the first line, and it explains why the change was needed rather than repeating the diff.
 - There is no breaking-change marker (`!` or `BREAKING CHANGE:`): the behaviour only gets more permissive.
+- There is no `Review-Addressed:` trailer: the change does not come from a code review.
