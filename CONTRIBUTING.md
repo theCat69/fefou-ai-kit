@@ -88,7 +88,7 @@ cargo xtask eval my-skill         # quality, with and without the skill
 A skill's scripts are tested in `tests/skills/` (not inside the skill, which `fak` would install with the tests). The tests fake every network answer:
 
 ```sh
-python3 -B -m unittest discover -s tests/skills
+uv run --no-project --with "pyyaml>=6" python -B -m unittest discover -s tests/skills
 ```
 
 CI runs `validate`, these tests and `spector` on every push and pull request.

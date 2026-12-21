@@ -33,10 +33,10 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v1
       - name: Validate skills
         run: cargo xtask validate
-      - name: Test skill scripts
-        # Offline tests: they fake every network answer.
-        run: python3 -B -m unittest discover -s tests/skills
       - uses: astral-sh/setup-uv@v6
+      - name: Test skill scripts
+        # Offline tests: they fake every network answer. PyYAML is for skill-authoring's checker.
+        run: uv run --no-project --with "pyyaml>=6" python -B -m unittest discover -s tests/skills
       - name: Install SkillSpector
         # From NVIDIA's repo, not a same-named package that might be someone else's.
         run: uv tool install --python 3.13 git+https://github.com/NVIDIA/SkillSpector.git
