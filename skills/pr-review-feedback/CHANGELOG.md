@@ -3,6 +3,11 @@
 All notable changes to this skill are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [SemVer](https://semver.org/).
 
+## [1.1.0] - 2026-12-21
+
+### Added
+- The last fix commit of a review round now carries a `Review-Addressed: #<PR> round <n>` trailer, so the history shows up to which commit the review was handled.
+
 ## [1.0.0] - 2026-12-21
 
 ### Added

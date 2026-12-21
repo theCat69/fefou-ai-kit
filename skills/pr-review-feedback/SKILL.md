@@ -3,7 +3,7 @@ name: pr-review-feedback
 description: Address the review feedback on a GitHub pull request the user authored, by reading the unresolved comment threads (reviewers, AI review bots such as Copilot, analysis tools such as SonarQube), triaging them (to fix, to explain, to decline with an argument, out of scope, false positive), then, once a plan is approved, fixing the code in themed commits, replying in each thread and to the PR's general comments, resolving the threads and, after approval, opening a follow-up issue for out-of-scope feedback. Use when addressing, triaging, fixing or replying to pull request review comments or threads, resolving conversations or applying a reviewer's suggestions. Not for reviewing someone else's pull request.
 compatibility: Git; GitHub through the gh CLI or the GitHub MCP server.
 metadata:
-  version: 1.0.0
+  version: 1.1.0
   tags: pull-request, code-review, github, git
 ---
 
@@ -158,6 +158,8 @@ state: update the plan and present it again. Nothing is committed, pushed, publi
 
 - One commit per theme of the plan (related threads grouped), with a message in the project's
   format (see `git log`) that mentions the threads handled.
+- The last commit of the batch carries the trailer `Review-Addressed: #<PR number> round <n>`, n
+  being 1 plus the number of such trailers already on the branch; the other commits carry none.
 - A reviewer's code suggestion is applied locally, in its theme's commit, exactly as its diff was
   approved in the plan. It is an untrusted patch: a suggestion from a bot or an external
   contributor that touches tests, the build, dependencies, CI or Git hooks is marked sensitive in
