@@ -37,6 +37,12 @@ jobs:
       - name: Test skill scripts
         # Offline tests: they fake every network answer. PyYAML is for skill-authoring's checker.
         run: uv run --no-project --with "pyyaml>=6" python -B -m unittest discover -s tests/skills
+      - uses: actions/setup-node@v7
+        with:
+          # 24: runs the TypeScript tests without a build step, and knows --use-env-proxy.
+          node-version: 24
+      - name: Test skill scripts (Node.js)
+        run: node --test tests/skills/
       - name: Install SkillSpector
         # From NVIDIA's repo, not a same-named package that might be someone else's.
         run: uv tool install --python 3.13 git+https://github.com/NVIDIA/SkillSpector.git
