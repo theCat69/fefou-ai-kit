@@ -28,10 +28,13 @@ pub fn run(scope: &Scope, name: &str) -> Result<()> {
     state.skills.insert(
         name.to_owned(),
         Installed {
+            source: current.source.clone(),
+            skill: current.skill.clone(),
             version: previous.version.clone(),
-            commit: previous.commit,
-            hash: previous.hash,
-            installed_at: previous.installed_at,
+            revision: previous.revision.clone(),
+            commit: previous.commit.clone(),
+            hash: previous.hash.clone(),
+            installed_at: previous.installed_at.clone(),
             pinned: current.pinned,
             previous: had_files.then(|| current.to_backup()),
         },
@@ -42,8 +45,8 @@ pub fn run(scope: &Scope, name: &str) -> Result<()> {
         "{} {} {} → {}",
         ui::paint(GREEN, "rolled back"),
         ui::paint(BOLD, name),
-        ui::paint(DIM, &current.version),
-        ui::paint(CYAN, &previous.version),
+        ui::paint(DIM, current.label()),
+        ui::paint(CYAN, previous.label()),
     );
     if !current.pinned && previous.version < current.version {
         anstream::println!(

@@ -1,6 +1,6 @@
 use anyhow::{Result, bail};
 use fak_core::{
-    files,
+    DEFAULT_SOURCE, files,
     state::{Installed, State},
 };
 
@@ -26,14 +26,14 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], force: bool) -> Result<
 
         if !force && files::exists(&target) {
             match current {
-                Some(installed) if &installed.version == skill.version().expect(VERSIONED) => {
-                    println!("{name} {} is already installed", installed.version);
+                Some(installed) if installed.version.as_ref() == skill.version() => {
+                    println!("{name} {} is already installed", installed.label());
                     continue;
                 }
                 Some(installed) => {
                     println!(
                         "{name} {} is installed, {} is available: run `fak update {name}`",
-                        installed.version,
+                        installed.label(),
                         skill.version().expect(VERSIONED)
                     );
                     continue;
@@ -49,7 +49,10 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], force: bool) -> Result<
         // a folder fak did not install is simply replaced (that is what --force asked for).
         let placed = store::put_in_place(scope, name, &skill.dir, current.is_some())?;
         let installed = Installed {
-            version: skill.version().expect(VERSIONED).clone(),
+            source: DEFAULT_SOURCE.to_owned(),
+            skill: name.to_owned(),
+            version: skill.version().cloned(),
+            revision: String::new(),
             commit: repo.commit.clone(),
             hash: placed.hash,
             installed_at: ui::now(),

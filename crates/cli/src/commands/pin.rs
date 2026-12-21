@@ -22,7 +22,7 @@ pub fn run(scope: &Scope, name: &str, pinned: bool) -> Result<()> {
             installed.pinned = true;
             anstream::println!(
                 "pinned {skill} at {}: `fak update --all` will skip it",
-                installed.version
+                installed.label()
             );
         }
         (_, false) => {

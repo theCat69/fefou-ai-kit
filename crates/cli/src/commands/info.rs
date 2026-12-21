@@ -33,7 +33,7 @@ pub fn run(scope: &Scope, repo: &Repo, name: &str) -> Result<()> {
             }
             anstream::println!(
                 "Installed {} ({status}) in {scope}, on {}",
-                ui::paint(BOLD, &installed.version),
+                ui::paint(BOLD, installed.label()),
                 installed.installed_at
             );
         }
@@ -41,7 +41,10 @@ pub fn run(scope: &Scope, repo: &Repo, name: &str) -> Result<()> {
 
     // Versions an update would bring get a marker.
     let new_count = match (&row.installed, row.status()) {
-        (Some(installed), Status::Outdated) => changelog.newer_than(&installed.version).len(),
+        (Some(installed), Status::Outdated) => installed
+            .version
+            .as_ref()
+            .map_or(0, |version| changelog.newer_than(version).len()),
         _ => 0,
     };
 

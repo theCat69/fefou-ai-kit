@@ -92,7 +92,7 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Resu
                 format!(
                     "{} {} → {}",
                     p.name(),
-                    p.installed.version,
+                    p.installed.label(),
                     p.skill.version().expect(VERSIONED)
                 )
             })
@@ -142,7 +142,10 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Resu
         state.skills.insert(
             name.to_owned(),
             Installed {
-                version: p.skill.version().expect(VERSIONED).clone(),
+                source: p.installed.source.clone(),
+                skill: p.installed.skill.clone(),
+                version: p.skill.version().cloned(),
+                revision: String::new(),
                 commit: repo.commit.clone(),
                 hash: placed.hash,
                 installed_at: ui::now(),
@@ -156,7 +159,7 @@ pub fn run(scope: &Scope, repo: &Repo, names: &[String], opts: &Options) -> Resu
             "{} {} {} → {}",
             ui::paint(GREEN, "updated"),
             ui::paint(BOLD, name),
-            ui::paint(DIM, &p.installed.version),
+            ui::paint(DIM, p.installed.label()),
             ui::paint(CYAN, p.skill.version().expect(VERSIONED))
         );
     }

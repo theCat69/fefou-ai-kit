@@ -13,7 +13,7 @@ use crate::{
 #[derive(Serialize)]
 struct JsonPending<'a> {
     name: &'a str,
-    installed: &'a Version,
+    installed: Option<&'a Version>,
     available: &'a Version,
     pinned: bool,
     modified: bool,
@@ -73,7 +73,7 @@ pub fn print_pending(p: &Pending) {
     anstream::println!(
         "{} {} → {}{notes}",
         ui::paint(BOLD, p.name()),
-        ui::paint(DIM, &p.installed.version),
+        ui::paint(DIM, p.installed.label()),
         ui::paint(CYAN, p.skill.version().expect(VERSIONED)),
     );
     if p.changes.is_empty() {
@@ -86,7 +86,7 @@ pub fn print_pending(p: &Pending) {
 fn to_json<'a>(p: &'a Pending) -> JsonPending<'a> {
     JsonPending {
         name: p.name(),
-        installed: &p.installed.version,
+        installed: p.installed.version.as_ref(),
         available: p.skill.version().expect(VERSIONED),
         pinned: p.installed.pinned,
         modified: p.modified,

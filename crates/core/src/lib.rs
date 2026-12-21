@@ -14,5 +14,8 @@ pub mod state;
 pub use error::{Error, Result};
 pub use semver::Version;
 
+/// Prefix of the skills from fefou-ai-kit itself, and the name of that source.
+pub const DEFAULT_SOURCE: &str = "fak";
+
 /// Folder of the repo that holds the skills.
 pub const SKILLS_DIR: &str = "skills";
