@@ -1,17 +1,23 @@
 //! Compares what the sources offer with what is installed in a scope.
 //! Used by `list`, `info`, `install`, `outdated` and `update`.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use anyhow::Result;
 use fak_core::{
+    DEFAULT_SOURCE,
     changelog::Entry,
     files,
     sources::Track,
     state::{Installed, State},
 };
 
-use crate::{scope::Scope, source::Available, ui};
+use crate::{
+    review::{self, FileChanges},
+    scope::Scope,
+    source::Available,
+    ui,
+};
 
 /// One skill as seen from a scope: offered by a source, installed, or both.
 pub struct Row<'s, 'a> {
@@ -22,6 +28,8 @@ pub struct Row<'s, 'a> {
     pub key: Option<String>,
     pub available: Option<&'s Available<'a>>,
     pub installed: Option<Installed>,
+    /// The installed folder (or where it would go).
+    pub dir: PathBuf,
     /// The installed folder is still on disk.
     pub present: bool,
     /// The installed files differ from what fak installed.
@@ -94,12 +102,21 @@ impl<'s, 'a> Row<'s, 'a> {
         else {
             return Ok(None);
         };
+        // fefou-ai-kit's skills are reviewed before they are merged; others' are not.
+        let files = (available.source.prefix() != DEFAULT_SOURCE)
+            .then(|| review::compare(&self.dir, &available.skill.dir, &available.name))
+            .transpose()
+            .unwrap_or_else(|e| {
+                ui::warn(&format!("cannot compare the files of {}: {e:#}", self.name));
+                None
+            });
         Ok(Some(Pending {
             available,
             key: key.clone(),
             installed: installed.clone(),
             modified: self.modified,
             changes: changes(available, installed)?,
+            files,
         }))
     }
 }
@@ -136,6 +153,8 @@ pub struct Pending<'s, 'a> {
     pub modified: bool,
     /// CHANGELOG entries newer than the installed version, newest first.
     pub changes: Vec<Entry>,
+    /// For a skill from another source: the files the update adds, changes or removes.
+    pub files: Option<FileChanges>,
 }
 
 impl Pending<'_, '_> {
@@ -191,6 +210,7 @@ fn row<'s, 'a>(
         key,
         available,
         installed,
+        dir,
         present,
         modified,
     }

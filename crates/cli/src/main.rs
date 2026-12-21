@@ -1,5 +1,6 @@
 mod commands;
 mod release;
+mod review;
 mod scope;
 mod source;
 mod status;

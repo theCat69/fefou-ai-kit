@@ -274,6 +274,19 @@ impl Source {
     }
 }
 
+impl Source {
+    /// A link showing what changed between two commits, for sources on GitHub.
+    pub fn compare_url(&self, from: &str, to: &str) -> Option<String> {
+        let repo = self
+            .config
+            .url
+            .strip_prefix("https://github.com/")?
+            .trim_end_matches('/')
+            .trim_end_matches(".git");
+        Some(format!("https://github.com/{repo}/compare/{from}...{to}"))
+    }
+}
+
 /// fefou-ai-kit as a source: versioned skills with a CHANGELOG, no filter.
 fn default_config() -> Result<SourceConfig> {
     Ok(SourceConfig {
@@ -383,4 +396,39 @@ where
         );
     }
     Ok(String::from_utf8_lossy(&output.stdout).trim().to_owned())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn source(url: &str) -> Source {
+        let mut config = default_config().unwrap();
+        config.url = url.to_owned();
+        Source {
+            config,
+            dir: PathBuf::new(),
+            commit: String::new(),
+        }
+    }
+
+    #[test]
+    fn compare_url_only_for_github() {
+        assert_eq!(
+            source("https://github.com/mattpocock/skills.git")
+                .compare_url("a", "b")
+                .unwrap(),
+            "https://github.com/mattpocock/skills/compare/a...b"
+        );
+        assert_eq!(
+            source("https://github.com/o/r/")
+                .compare_url("a", "b")
+                .unwrap(),
+            "https://github.com/o/r/compare/a...b"
+        );
+        assert_eq!(
+            source("git@example.com:o/r.git").compare_url("a", "b"),
+            None
+        );
+    }
 }

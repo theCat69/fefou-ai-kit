@@ -3,6 +3,7 @@ use fak_core::Version;
 use serde::Serialize;
 
 use crate::{
+    review::FileChanges,
     scope::Scope,
     source::Catalog,
     status::{self, Pending},
@@ -22,6 +23,12 @@ struct JsonPending<'a> {
     pinned: bool,
     modified: bool,
     changes: Vec<JsonEntry<'a>>,
+    /// For a skill from another source: the files that change.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    files: Option<&'a FileChanges>,
+    /// For a source on GitHub without CHANGELOG entries: the commits in between.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    compare_url: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -83,11 +90,61 @@ pub fn print_pending(p: &Pending) {
         ui::paint(DIM, p.installed.label()),
         ui::paint(CYAN, p.available.label()),
     );
-    if p.changes.is_empty() {
-        anstream::println!("  {}", ui::paint(GREEN, "(no CHANGELOG entries)"));
-    }
     ui::print_entries(&p.changes, "  ");
+    if p.changes.is_empty() {
+        match p.files {
+            // Without a CHANGELOG, the commits are the only account of what changed.
+            Some(_) => print_commits(p),
+            None => anstream::println!("  {}", ui::paint(GREEN, "(no CHANGELOG entries)")),
+        }
+    }
+    if let Some(files) = &p.files {
+        print_files(files);
+    }
     println!();
+}
+
+/// `commit 6634aff → 7d8e9f0`, and where to see the difference.
+fn print_commits(p: &Pending) {
+    let (from, to) = (&p.installed.commit, &p.available.source.commit);
+    let short = |c: &str| c.get(..7).unwrap_or(c).to_owned();
+    anstream::println!(
+        "  commit {} → {}",
+        ui::paint(DIM, short(from)),
+        ui::paint(CYAN, short(to))
+    );
+    if let Some(url) = compare_url(p) {
+        anstream::println!("  {}", ui::paint(DIM, url));
+    }
+}
+
+fn compare_url(p: &Pending) -> Option<String> {
+    (p.changes.is_empty() && p.files.is_some())
+        .then(|| {
+            p.available
+                .source
+                .compare_url(&p.installed.commit, &p.available.source.commit)
+        })
+        .flatten()
+}
+
+/// The files an update from another source changes, scripts pointed out: nobody reviewed them.
+fn print_files(files: &FileChanges) {
+    let groups = [
+        ("added", &files.added),
+        ("changed", &files.changed),
+        ("removed", &files.removed),
+    ];
+    for (label, paths) in groups {
+        for path in paths {
+            let script = if files.scripts.contains(path) {
+                ui::paint(YELLOW.bold(), "  script: read it before updating")
+            } else {
+                String::new()
+            };
+            anstream::println!("  {label:<8}{path}{script}");
+        }
+    }
 }
 
 fn to_json<'a>(p: &'a Pending<'_, '_>) -> JsonPending<'a> {
@@ -108,5 +165,7 @@ fn to_json<'a>(p: &'a Pending<'_, '_>) -> JsonPending<'a> {
                 body: &e.body,
             })
             .collect(),
+        files: p.files.as_ref(),
+        compare_url: compare_url(p),
     }
 }

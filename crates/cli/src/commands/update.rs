@@ -115,9 +115,13 @@ pub fn run(scope: &Scope, catalog: &Catalog, names: &[String], opts: &Options) -
             bail!("add --yes to update without being asked");
         }
         let question = format!("Update {} skill(s)?", pending.len());
+        // A script nobody reviewed is about to change: make "no" the easy answer.
+        let scripts = pending
+            .iter()
+            .any(|p| p.files.as_ref().is_some_and(|f| !f.scripts.is_empty()));
         if !Confirm::with_theme(&theme)
             .with_prompt(question)
-            .default(true)
+            .default(!scripts)
             .interact()?
         {
             return Ok(());

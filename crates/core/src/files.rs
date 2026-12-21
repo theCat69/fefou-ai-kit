@@ -4,6 +4,7 @@
 //! follows a link outside the skill and a hash means the same thing on every machine.
 
 use std::{
+    collections::BTreeMap,
     fs,
     io::ErrorKind,
     path::{Path, PathBuf},
@@ -53,6 +54,17 @@ pub fn hash_dir(dir: &Path) -> Result<String> {
     }
 
     Ok(format!("sha256:{}", hex(&hasher.finalize())))
+}
+
+/// Each file's path (relative, `/`-separated) and the SHA-256 of its content, to tell which
+/// files an update adds, changes or removes.
+pub fn file_hashes(dir: &Path) -> Result<BTreeMap<String, String>> {
+    let mut files = Vec::new();
+    collect_files(dir, dir, &mut files)?;
+    files
+        .into_iter()
+        .map(|(relative, path)| Ok((relative, sha256_hex(&fs::read(&path).at(&path)?))))
+        .collect()
 }
 
 /// SHA-256 of some bytes as lowercase hex, the format `sha256sum` prints.
@@ -115,6 +127,16 @@ mod tests {
         fs::create_dir_all(root.join("scripts")).unwrap();
         fs::write(root.join("SKILL.md"), "skill").unwrap();
         fs::write(root.join("scripts/run.sh"), "echo hi").unwrap();
+    }
+
+    #[test]
+    fn file_hashes_lists_relative_paths() {
+        let tmp = tempfile::tempdir().unwrap();
+        sample(tmp.path());
+        let hashes = file_hashes(tmp.path()).unwrap();
+        let paths: Vec<_> = hashes.keys().map(String::as_str).collect();
+        assert_eq!(paths, ["SKILL.md", "scripts/run.sh"]);
+        assert_eq!(hashes["SKILL.md"], sha256_hex(b"skill"));
     }
 
     #[test]
