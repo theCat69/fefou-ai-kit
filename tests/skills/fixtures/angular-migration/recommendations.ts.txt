@@ -1,0 +1,95 @@
+/**
+ * @license
+ * Frozen, simplified excerpt of adev/src/app/features/update/recommendations.ts (angular/angular, MIT license),
+ * for the tests of skills/angular-migration/scripts/angular_migration_guidelines.mjs. Cases covered: before, during
+ * and after the update from 15.0 to 17.0, Material, ngUpgrade and windows: false options, a step too old, a step
+ * beyond the target, concatenation, escapes and the ${packageManagerInstall} variable.
+ */
+
+export enum ApplicationComplexity {
+  Basic = 1,
+  Medium = 2,
+  Advanced = 3,
+}
+
+export interface Step {
+  step: string;
+  /**
+   * Action text rendered as Markdown. Use Markdown link syntax `[text](url)`.
+   */
+  action: string;
+  possibleIn: number;
+  necessaryAsOf: number;
+  level: ApplicationComplexity;
+  angularCLI?: boolean;
+  ngUpgrade?: boolean;
+  pwa?: boolean;
+  material?: boolean;
+  renderedStep?: string;
+  windows?: boolean;
+}
+
+export const RECOMMENDATIONS: Step[] = [
+  {
+    possibleIn: 1400,
+    necessaryAsOf: 1500,
+    level: ApplicationComplexity.Basic,
+    step: 'too-old',
+    action: 'Step already required in 15.0: never shown from 15.0.',
+  },
+  {
+    possibleIn: 1400,
+    necessaryAsOf: 1600,
+    level: ApplicationComplexity.Basic,
+    step: 'before',
+    action: "Possible from 14.0, required in 16.0: to do before updating.",
+  },
+  {
+    possibleIn: 1600,
+    necessaryAsOf: 1600,
+    level: ApplicationComplexity.Advanced,
+    step: 'during-v16',
+    action:
+      'Run `ng update @angular/core@16 @angular/cli@16`, ' +
+      'then `${packageManagerInstall} rxjs@7` (the app\'s build passes).',
+  },
+  {
+    possibleIn: 1700,
+    necessaryAsOf: 1700,
+    level: ApplicationComplexity.Basic,
+    material: true,
+    step: 'material-v17',
+    action: 'Run `ng update @angular/material@17`.',
+  },
+  {
+    possibleIn: 1700,
+    necessaryAsOf: 1700,
+    level: ApplicationComplexity.Medium,
+    windows: false,
+    step: 'not-windows-v17',
+    action: `Step hidden on Windows,
+on two lines.`,
+  },
+  {
+    possibleIn: 1700,
+    necessaryAsOf: 1700,
+    level: ApplicationComplexity.Advanced,
+    ngUpgrade: true,
+    step: 'ngupgrade-v17',
+    action: 'ngUpgrade step.',
+  },
+  {
+    possibleIn: 1600,
+    necessaryAsOf: 1800,
+    level: ApplicationComplexity.Advanced,
+    step: 'after',
+    action: 'Possible from 16.0, required in 18.0: to do after updating to 17.0.',
+  },
+  {
+    possibleIn: 1800,
+    necessaryAsOf: 1800,
+    level: ApplicationComplexity.Basic,
+    step: 'beyond',
+    action: 'Step of 18.0: missing from an update to 17.0.',
+  },
+];

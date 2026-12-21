@@ -150,6 +150,7 @@ The replaced files, edits included, are kept as the backup, so `fak rollback <sk
 
 | Skill | What it does |
 |---|---|
+| [`angular-migration`](skills/angular-migration/SKILL.md) | Migrates an Angular application one major version at a time, from the official update guide and migration references, after you approve a plan. Its script needs Node.js 18 or later. |
 | [`conventional-commits`](skills/conventional-commits/SKILL.md) | Writes git commit messages following the Conventional Commits spec. |
 | [`pr-review-feedback`](skills/pr-review-feedback/SKILL.md) | Addresses the review feedback on your GitHub pull request: triages the threads, fixes in themed commits after you approve a plan, replies and resolves. Needs the gh CLI or the GitHub MCP server. |
 | [`skill-authoring`](skills/skill-authoring/SKILL.md) | Creates, edits or reviews a skill following Anthropic's best practices, with a static checker. The checker needs Python 3 and PyYAML. |

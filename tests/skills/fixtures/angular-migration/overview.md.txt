@@ -1,0 +1,15 @@
+# Migrations
+
+Frozen, simplified excerpt of adev/src/content/reference/migrations/overview.md (angular/angular, MIT license).
+
+<docs-card-container>
+  <docs-card title="Standalone" link="Migrate now" href="reference/migrations/standalone">
+    Standalone components provide a simplified way to build Angular applications.
+  </docs-card>
+  <docs-card title="Control Flow Syntax" link="Migrate now" href="reference/migrations/control-flow">
+    Built-in Control Flow Syntax replaces `*ngFor`, `*ngIf` and `*ngSwitch`.
+  </docs-card>
+  <docs-card title="New `input()` API" link="Migrate now" href="reference/migrations/signal-inputs">
+    Convert existing `@Input` fields to the new signal input API.
+  </docs-card>
+</docs-card-container>

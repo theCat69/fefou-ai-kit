@@ -1,0 +1,15 @@
+# Migration to Control Flow syntax
+
+Frozen, simplified excerpt of adev/src/content/reference/migrations/control-flow.md (angular/angular, MIT license).
+
+Run the schematic using the following command:
+
+<docs-code language="shell">
+
+ng generate @angular/core:control-flow
+
+</docs-code>
+
+<docs-video src="https://example.com/video" title="Video"/>
+
+<docs-callout title="Note">Review the templates after the migration.</docs-callout>
