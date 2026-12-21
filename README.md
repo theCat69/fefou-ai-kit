@@ -151,6 +151,7 @@ The replaced files, edits included, are kept as the backup, so `fak rollback <sk
 | Skill | What it does |
 |---|---|
 | [`conventional-commits`](skills/conventional-commits/SKILL.md) | Writes git commit messages following the Conventional Commits spec. |
+| [`pr-review-feedback`](skills/pr-review-feedback/SKILL.md) | Addresses the review feedback on your GitHub pull request: triages the threads, fixes in themed commits after you approve a plan, replies and resolves. Needs the gh CLI or the GitHub MCP server. |
 | [`skill-authoring`](skills/skill-authoring/SKILL.md) | Creates, edits or reviews a skill following Anthropic's best practices, with a static checker. The checker needs Python 3 and PyYAML. |
 | [`tool-and-libraries-search`](skills/tool-and-libraries-search/SKILL.md) | Assesses libraries and tools before recommending them, with measured maintenance, adoption, license and security indicators. Its script needs Python 3. |
 
