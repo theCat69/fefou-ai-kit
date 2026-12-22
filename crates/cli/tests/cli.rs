@@ -759,6 +759,23 @@ fn a_frontmatter_source_without_changelog_does_not_block_updates() {
 }
 
 #[test]
+fn a_relative_url_in_the_user_file_is_relative_to_that_file() {
+    let env = Env::new();
+    env.with_other_source();
+    let config = env.tmp.path().join("config");
+    fs::create_dir_all(&config).unwrap();
+    // config/ and other/ are both in the temp folder.
+    fs::write(
+        config.join("sources.json"),
+        r#"{"sources": [{"prefix": "me", "url": "../other", "include": ["tdd"]}]}"#,
+    )
+    .unwrap();
+
+    let out = env.stdout(&["list"]);
+    assert!(out.contains("me-tdd"), "{out}");
+}
+
+#[test]
 fn updates_from_other_sources_list_their_files_and_scripts() {
     let env = Env::new();
     env.with_other_source();

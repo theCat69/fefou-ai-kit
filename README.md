@@ -99,7 +99,7 @@ Each source has:
 | Key | Default | Meaning |
 |---|---|---|
 | `prefix` | required | 1 to 20 lowercase letters, digits and hyphens. `fak` is reserved for this repository. |
-| `url` | required | Anything `git clone` accepts. |
+| `url` | required | Anything `git clone` accepts. In your own `sources.json`, a relative path is relative to that file's folder. |
 | `track` | `tree` | `tree`: the default branch. `tag`: the highest version tag (`v1.2.3` or `1.2.3`, pre-releases skipped). `frontmatter`: the default branch, compared by `metadata.version`. |
 | `path` | `skills` | The folder searched for skills, at any depth. |
 | `include` | all skills | Only these skills, by their name in the repository. |

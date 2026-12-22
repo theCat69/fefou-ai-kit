@@ -80,7 +80,10 @@ impl Catalog {
             SourcesFile::default()
         });
         let user_file = config_dir()?.join(SOURCES_FILE);
-        let mine = SourcesFile::load(&user_file)?;
+        let mut mine = SourcesFile::load(&user_file)?;
+        for config in &mut mine.sources {
+            config.url = local_url(&config.url, &user_file);
+        }
 
         let mut all = vec![main];
         for config in SourcesFile::merge(listed, mine) {
@@ -313,6 +316,20 @@ fn repo_url() -> Result<String> {
     }
     let absolute = absolute(path).with_context(|| format!("cannot resolve FAK_REPO {url}"))?;
     Ok(absolute.to_string_lossy().into_owned())
+}
+
+/// A source `url` from the user's file that is a relative path to an existing folder, made
+/// absolute from that file's folder (git runs from the cache folder). Anything else is kept.
+fn local_url(url: &str, file: &Path) -> String {
+    let path = Path::new(url);
+    if url.contains("://") || !path.is_relative() {
+        return url.to_owned();
+    }
+    let joined = file.parent().unwrap_or(Path::new("")).join(path);
+    match absolute(&joined) {
+        Ok(found) if joined.exists() => found.to_string_lossy().into_owned(),
+        _ => url.to_owned(),
+    }
 }
 
 /// `..` and symlinks resolved, so the result is the same from any working folder.
