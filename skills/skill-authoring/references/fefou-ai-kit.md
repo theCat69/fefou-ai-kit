@@ -24,10 +24,11 @@ case of a difference.
 - `fak` installs the whole folder: put in it only what Claude needs (`SKILL.md`, `CHANGELOG.md`,
   `references/`, `scripts/`, `assets/`). No tests, eval cases or symlinks: `fak` refuses symlinks,
   and `cargo xtask validate` reports them.
-- Frontmatter limited to `name`, `description` and `metadata`: `version` (required) and optionally
-  `tags` (1 to 5 lowercase keywords separated by commas **on one line, without brackets**, since
-  the specification only allows strings in `metadata`). No top-level `version`, no tool-specific
-  field.
+- Frontmatter: `name`, `description` and `metadata`, with `version` (required, never at the top
+  level) and optionally `tags` (1 to 5 lowercase keywords separated by commas **on one line,
+  without brackets**, since the specification only allows strings in `metadata`). Claude Code
+  fields are allowed when the skill needs them, such as `disable-model-invocation: true` for a
+  skill that only the user starts; the static check's `WARN` about them is expected.
 - `description` on **one line**, as strict YAML: no ": " (colon followed by a space) in the text,
   or the frontmatter becomes unreadable for parsers.
 - Skills are written in English.

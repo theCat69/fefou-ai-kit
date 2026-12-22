@@ -2,7 +2,7 @@
 name: skill-authoring
 description: Create, edit or review an Agent Skill (SKILL.md with its references, scripts and assets) following Anthropic's best practices, with valid frontmatter, a description that triggers the skill at the right time, progressive disclosure, reliable scripts and evaluations. Use when writing a new skill, reworking or restructuring an existing skill, improving its description, or checking a skill before sharing it or adding it to the fefou-ai-kit repo.
 metadata:
-  version: 1.0.1
+  version: 2.0.0
   tags: agent-skills, authoring, quality
 ---
 

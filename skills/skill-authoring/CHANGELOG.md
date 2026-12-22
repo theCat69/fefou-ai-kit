@@ -3,6 +3,11 @@
 All notable changes to this skill are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [SemVer](https://semver.org/).
 
+## [2.0.0] - 2026-12-22
+
+### Changed
+- The fefou-ai-kit conventions no longer forbid tool-specific frontmatter fields: Claude Code fields such as `disable-model-invocation` are allowed when a skill needs them.
+
 ## [1.0.1] - 2026-12-21
 
 ### Fixed
