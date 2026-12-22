@@ -1,8 +1,9 @@
 ---
 name: handoff
 description: Write a handoff document, a HANDOFF.md file at the root of the current folder that gives a new agent the project context, the current work, where it stands and what to do next. Use when the user asks for a handoff, wants to pass the work or its context to another agent or a new session, or wants to save the state of the work to resume it later. Not for commit messages, pull request descriptions, changelogs or lasting project documentation.
+disable-model-invocation: true
 metadata:
-  version: 0.1.0
+  version: 0.2.0
   tags: handoff, context, session
 ---
 

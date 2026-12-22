@@ -3,6 +3,11 @@
 All notable changes to this skill are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [SemVer](https://semver.org/).
 
+## [0.2.0] - 2026-12-22
+
+### Changed
+- Claude no longer starts this skill by itself: type `/fak-handoff` to run it. Its description no longer takes context in your sessions.
+
 ## [0.1.0] - 2026-12-22
 
 ### Added
