@@ -3,6 +3,16 @@
 All notable changes to this skill are documented here.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and versions follow [SemVer](https://semver.org/).
 
+## [2.0.0] - 2026-12-22
+
+### Changed
+- Claude no longer starts this skill by itself: type `/fak-pr-review-feedback` to run it. Its description no longer takes context in your sessions.
+
+## [1.1.1] - 2026-12-22
+
+### Changed
+- Shorter description, so the skill takes less context in every session. It covers the same requests.
+
 ## [1.1.0] - 2026-12-21
 
 ### Added

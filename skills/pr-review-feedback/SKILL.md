@@ -1,9 +1,10 @@
 ---
 name: pr-review-feedback
-description: Address the review feedback on a GitHub pull request the user authored, by reading the unresolved comment threads (reviewers, AI review bots such as Copilot, analysis tools such as SonarQube), triaging them (to fix, to explain, to decline with an argument, out of scope, false positive), then, once a plan is approved, fixing the code in themed commits, replying in each thread and to the PR's general comments, resolving the threads and, after approval, opening a follow-up issue for out-of-scope feedback. Use when addressing, triaging, fixing or replying to pull request review comments or threads, resolving conversations or applying a reviewer's suggestions. Not for reviewing someone else's pull request.
+description: Address the review feedback on the user's own GitHub pull request (reviewers, Copilot, SonarQube) by triaging the unresolved threads, then, once a plan is approved, fixing the code, replying and resolving. Use when triaging, fixing or replying to pull request review comments or threads, resolving conversations or applying a reviewer's suggestions. Not for reviewing someone else's pull request.
 compatibility: Git; GitHub through the gh CLI or the GitHub MCP server.
+disable-model-invocation: true
 metadata:
-  version: 1.1.0
+  version: 2.0.0
   tags: pull-request, code-review, github, git
 ---
 
