@@ -712,6 +712,26 @@ fn skills_installed_before_prefixes_are_renamed_by_their_next_update() {
 }
 
 #[test]
+fn a_folder_in_the_way_of_a_rename_says_what_to_do() {
+    let env = Env::new();
+    let old = env.claude().join("skills/alpha");
+    fs::create_dir_all(old.parent().unwrap()).unwrap();
+    fak_core::files::copy_dir(&env.upstream().join("skills/alpha"), &old).unwrap();
+    let hash = fak_core::files::hash_dir(&old).unwrap();
+    fs::write(
+        env.claude().join("fefou-ai-kit.json"),
+        format!(
+            r#"{{"schema": 1, "skills": {{"alpha": {{"version": "1.0.0", "commit": "c", "hash": "{hash}", "installed_at": "t"}}}}}}"#
+        ),
+    )
+    .unwrap();
+    fs::create_dir_all(env.claude().join("skills/fak-alpha")).unwrap();
+
+    let err = env.stderr_of_failure(&["update", "alpha", "--yes"]);
+    assert!(err.contains("move or delete that folder"), "{err}");
+}
+
+#[test]
 fn a_frontmatter_source_without_changelog_does_not_block_updates() {
     let env = Env::new();
     env.with_other_source();

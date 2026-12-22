@@ -87,7 +87,7 @@ pub fn rename(scope: &Scope, from: &str, to: &str) -> Result<()> {
     let target = scope.skill_dir(to);
     if files::exists(&target) {
         bail!(
-            "cannot rename {from} to {to}: {} already exists",
+            "cannot rename {from} to {to}: {} already exists; move or delete that folder, then run the command again",
             target.display()
         );
     }
