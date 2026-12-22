@@ -709,6 +709,33 @@ fn skills_installed_before_prefixes_are_renamed_by_their_next_update() {
 }
 
 #[test]
+fn a_frontmatter_source_without_changelog_does_not_block_updates() {
+    let env = Env::new();
+    env.with_other_source();
+    let versioned = |version: &str| {
+        let dir = env.other().join("skills/productivity/grilling");
+        fs::write(
+            dir.join("SKILL.md"),
+            format!("---\nname: grilling\ndescription: The grilling skill.\nmetadata:\n  version: {version}\n---\n\nText.\n"),
+        )
+        .unwrap();
+        env.commit_in(&env.other(), version);
+    };
+    versioned("1.0.0");
+    env.write_sources(&format!(
+        r#"{{"sources": [{{"prefix": "matt", "url": "file://{}", "track": "frontmatter", "include": ["grilling"]}}]}}"#,
+        env.other().display()
+    ));
+    env.stdout(&["--refresh", "install", "matt-grilling"]);
+
+    versioned("1.1.0");
+    let out = env.stdout(&["--refresh", "outdated"]);
+    assert!(out.contains("matt-grilling"), "{out}");
+    env.stdout(&["update", "--all", "--yes"]);
+    assert!(env.skill_md("matt-grilling").contains("version: 1.1.0"));
+}
+
+#[test]
 fn updates_from_other_sources_list_their_files_and_scripts() {
     let env = Env::new();
     env.with_other_source();

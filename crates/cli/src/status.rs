@@ -129,15 +129,16 @@ fn is_newer(available: &Available, installed: &Installed) -> bool {
     }
 }
 
-/// The CHANGELOG entries newer than the installed version. Skills from other repos rarely
-/// have a CHANGELOG fak can read: for them, a missing or unreadable one means no entries.
+/// The CHANGELOG entries newer than the installed version. fefou-ai-kit requires one in each
+/// skill; other repos rarely have one fak can read, so for them a missing or unreadable one
+/// means no entries, whatever the source's track.
 fn changes(available: &Available, installed: &Installed) -> Result<Vec<Entry>> {
     let Some(version) = &installed.version else {
         return Ok(Vec::new());
     };
     match available.skill.changelog() {
         Ok(changelog) => Ok(changelog.newer_than(version).to_vec()),
-        Err(e) if available.source.config.track == Track::Frontmatter => Err(e.into()),
+        Err(e) if available.source.prefix() == DEFAULT_SOURCE => Err(e.into()),
         Err(_) => Ok(Vec::new()),
     }
 }
