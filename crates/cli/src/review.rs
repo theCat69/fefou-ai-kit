@@ -46,6 +46,12 @@ pub fn compare(installed: &Path, incoming: &Path, name: &str) -> Result<FileChan
         match old.get(path) {
             None => changes.added.push(path.clone()),
             Some(old_hash) if old_hash != hash => changes.changed.push(path.clone()),
+            // Same content, but it can now be run: as risky as a new script.
+            Some(_)
+                if is_executable(&incoming.join(path)) && !is_executable(&installed.join(path)) =>
+            {
+                changes.changed.push(path.clone())
+            }
             Some(_) => continue,
         }
         if is_script(&incoming.join(path)) {
@@ -117,5 +123,23 @@ mod tests {
         assert!(!is_script(&tool));
         fs::set_permissions(&tool, fs::Permissions::from_mode(0o755)).unwrap();
         assert!(is_script(&tool));
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_file_that_becomes_executable_is_a_changed_script() {
+        use std::os::unix::fs::PermissionsExt;
+        let tmp = tempfile::tempdir().unwrap();
+        let (old, new) = (tmp.path().join("old"), tmp.path().join("new"));
+        for dir in [&old, &new] {
+            fs::create_dir_all(dir).unwrap();
+            fs::write(dir.join("SKILL.md"), "---\nname: matt-x\n---\n").unwrap();
+            fs::write(dir.join("notes"), "#!/bin/sh\n").unwrap();
+        }
+        fs::set_permissions(new.join("notes"), fs::Permissions::from_mode(0o755)).unwrap();
+
+        let changes = compare(&old, &new, "matt-x").unwrap();
+        assert_eq!(changes.changed, ["notes"]);
+        assert_eq!(changes.scripts, ["notes"]);
     }
 }
