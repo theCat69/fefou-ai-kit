@@ -703,9 +703,12 @@ fn skills_installed_before_prefixes_are_renamed_by_their_next_update() {
     );
     assert!(env.stdout(&["list"]).contains("up to date"));
 
-    // The old files are the backup, under the new name.
+    // The old files are the backup, under the new name, and get it when restored.
     env.stdout(&["rollback", "fak-alpha"]);
-    assert!(env.skill_md("fak-alpha").contains("name: alpha"));
+    let md = env.skill_md("fak-alpha");
+    assert!(md.contains("name: fak-alpha"), "{md}");
+    let out = env.stdout(&["list"]);
+    assert!(!out.contains("modified"), "{out}");
 }
 
 #[test]

@@ -27,6 +27,7 @@ pub fn run(scope: &Scope, name: &str) -> Result<()> {
 
     let had_files = files::exists(&scope.skill_dir(name));
     store::swap_with_backup(scope, name)?;
+    let hash = restored_hash(scope, name, &previous.hash)?;
 
     state.skills.insert(
         name.to_owned(),
@@ -36,7 +37,7 @@ pub fn run(scope: &Scope, name: &str) -> Result<()> {
             version: previous.version.clone(),
             revision: previous.revision.clone(),
             commit: previous.commit.clone(),
-            hash: previous.hash.clone(),
+            hash,
             installed_at: previous.installed_at.clone(),
             pinned: current.pinned,
             previous: had_files.then(|| current.to_backup()),
@@ -61,4 +62,17 @@ pub fn run(scope: &Scope, name: &str) -> Result<()> {
         );
     }
     Ok(())
+}
+
+/// The hash to record for the restored files. A backup from before the skill got its prefix
+/// has its old `name:`, which is set to the folder name here. If the files were as fak
+/// installed them, the new hash is recorded so they don't look edited; otherwise the old one
+/// is kept, and they still count as modified.
+fn restored_hash(scope: &Scope, name: &str, recorded: &str) -> Result<String> {
+    let dir = scope.skill_dir(name);
+    let untouched = files::hash_dir(&dir).is_ok_and(|hash| hash == recorded);
+    if store::match_name(scope, name)? && untouched {
+        return Ok(files::hash_dir(&dir)?);
+    }
+    Ok(recorded.to_owned())
 }

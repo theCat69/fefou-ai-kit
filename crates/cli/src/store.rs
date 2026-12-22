@@ -103,6 +103,25 @@ pub fn rename(scope: &Scope, from: &str, to: &str) -> Result<()> {
     Ok(())
 }
 
+/// Sets the `name:` in `skills/<name>/SKILL.md` to its folder name, if it differs. Backups
+/// made before a skill got its prefix still have the old name: rolling back to one needs it.
+/// Files the user edited may have no `name:` line or no SKILL.md: they are left as they are.
+/// Returns whether the file changed.
+pub fn match_name(scope: &Scope, name: &str) -> Result<bool> {
+    let path = scope.skill_dir(name).join(MANIFEST_FILE);
+    let Ok(content) = fs::read_to_string(&path) else {
+        return Ok(false);
+    };
+    match skill::rewrite_name(&content, name) {
+        Some(renamed) if renamed != content => {
+            fs::write(&path, renamed)
+                .with_context(|| format!("cannot write {}", path.display()))?;
+            Ok(true)
+        }
+        _ => Ok(false),
+    }
+}
+
 /// Deletes `skills/<name>` and its backup.
 pub fn remove(scope: &Scope, name: &str) -> Result<()> {
     files::remove_if_exists(&scope.skill_dir(name))?;
