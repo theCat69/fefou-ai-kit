@@ -1,8 +1,8 @@
 ---
 name: tool-and-libraries-search
-description: Assess libraries, frameworks, packages and tools (CLIs, CI actions, Docker images) before recommending or keeping them, by measuring their maintenance (last commit, last release, archived repo, deprecated package), adoption (GitHub stars, downloads), license and known vulnerabilities, with a script that collects data from GitHub and deps.dev. Use when searching for, comparing, recommending or adding a library, an npm, PyPI, Maven or Go package or an open source tool, or when checking whether an existing dependency is still maintained, safe or should be replaced. Not for using or debugging a library already chosen.
+description: Assess libraries, packages and tools (CLIs, CI actions, Docker images) by measuring maintenance, adoption, license and known vulnerabilities. Use when searching for, comparing, recommending or adding a library, an npm, PyPI, Maven or Go package or an open source tool, or when checking whether a dependency is still maintained, safe or should be replaced. Not for using or debugging a library already chosen.
 metadata:
-  version: 1.0.0
+  version: 1.0.1
   tags: dependencies, open-source, supply-chain, security
 ---
 
