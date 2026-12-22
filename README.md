@@ -203,6 +203,7 @@ For a skill from another repository it adds `files` (`added`, `changed`, `remove
 |---|---|
 | [`angular-migration`](skills/angular-migration/SKILL.md) | Migrates an Angular application one major version at a time, from the official update guide and migration references, after you approve a plan. Its script needs Node.js 18 or later. |
 | [`conventional-commits`](skills/conventional-commits/SKILL.md) | Writes git commit messages following the Conventional Commits spec. |
+| [`handoff`](skills/handoff/SKILL.md) | Writes a `HANDOFF.md` at the root of the current folder, so a new agent can pick up the work: project context, current work, where it stands, next steps. |
 | [`pr-review-feedback`](skills/pr-review-feedback/SKILL.md) | Addresses the review feedback on your GitHub pull request: triages the threads, fixes in themed commits after you approve a plan, replies and resolves. Needs the gh CLI or the GitHub MCP server. |
 | [`skill-authoring`](skills/skill-authoring/SKILL.md) | Creates, edits or reviews a skill following Anthropic's best practices, with a static checker. The checker needs Python 3 and PyYAML. |
 | [`tool-and-libraries-search`](skills/tool-and-libraries-search/SKILL.md) | Assesses libraries and tools before recommending them, with measured maintenance, adoption, license and security indicators. Its script needs Python 3. |
