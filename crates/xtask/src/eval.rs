@@ -16,7 +16,7 @@
 use std::{fs, process::Command, time::SystemTime};
 
 use anyhow::{Context, Result, bail};
-use fak_core::files;
+use fak_core::{files, skill::MANIFEST_FILE};
 
 use crate::util::{evals_dir, require, root, select};
 
@@ -40,7 +40,13 @@ pub fn run(name: &str, extra: &[String]) -> Result<()> {
         plugin.join(".claude-plugin/plugin.json"),
         serde_json::to_string_pretty(&manifest)?,
     )?;
-    files::copy_dir(&skill.dir, &plugin.join("skills").join(name))?;
+    let skill_copy = plugin.join("skills").join(name);
+    files::copy_dir(&skill.dir, &skill_copy)?;
+    let skill_md = skill_copy.join(MANIFEST_FILE);
+    fs::write(
+        &skill_md,
+        allow_model_invocation(&fs::read_to_string(&skill_md)?),
+    )?;
 
     let plugin_evals = plugin.join("evals");
     fs::create_dir_all(&plugin_evals)?;
@@ -78,4 +84,42 @@ pub fn run(name: &str, extra: &[String]) -> Result<()> {
         bail!("claude plugin eval failed ({status})");
     }
     Ok(())
+}
+
+/// `SKILL.md` content without the frontmatter's `disable-model-invocation` line.
+///
+/// Cases are plain requests, so that the run without the skill can answer them too. Claude would
+/// never load a user-only skill for them, and both runs would measure the baseline.
+fn allow_model_invocation(content: &str) -> String {
+    let mut fences = 0;
+    content
+        .split_inclusive('\n')
+        .filter(|line| {
+            if line.trim_end() == "---" {
+                fences += 1;
+            }
+            // One fence seen: we are inside the frontmatter.
+            !(fences == 1 && line.starts_with("disable-model-invocation:"))
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn user_only_skills_are_made_invocable_for_evals() {
+        let skill = "---\nname: a\ndisable-model-invocation: true\nmetadata:\n---\n\nBody\n";
+        assert_eq!(
+            allow_model_invocation(skill),
+            "---\nname: a\nmetadata:\n---\n\nBody\n"
+        );
+    }
+
+    #[test]
+    fn the_body_is_left_alone() {
+        let skill = "---\nname: a\n---\n\ndisable-model-invocation: true\n";
+        assert_eq!(allow_model_invocation(skill), skill);
+    }
 }
