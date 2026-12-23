@@ -61,9 +61,9 @@ Options:
 
 | Option | Applies to | Effect |
 |---|---|---|
-| `--project` | all skill commands | Works on the current project instead of your user folder (see [Scopes](#scopes)). |
+| `-p`, `--project` | all skill commands | Works on the current project instead of your user folder (see [Scopes](#scopes)). |
 | `--json` | `list`, `outdated` | Machine-readable output on stdout. |
-| `--refresh` | commands that read the sources | Fetches the skill sources now instead of using copies up to 15 minutes old. |
+| `-r`, `--refresh` | commands that read the sources | Fetches the skill sources now instead of using copies up to 15 minutes old. |
 | `-y`, `--yes` | `update` | Never asks. Without skill names, means `--all`. Skills you edited are skipped. |
 | `-f`, `--force` | `install`, `uninstall`, `update` | Replaces or removes even when `fak` would normally refuse. |
 

@@ -840,3 +840,14 @@ fn a_source_tracked_by_tag_ignores_untagged_commits() {
     assert!(out.contains("updated matt-grilling"), "{out}");
     assert!(env.skill_md("matt-grilling").contains("Second text."));
 }
+
+#[test]
+fn short_options_for_project_and_refresh() {
+    let env = Env::new();
+    env.stdout(&["install", "-p", "alpha"]);
+    assert!(env.project().join(".claude/skills/fak-alpha").is_dir());
+
+    env.release_alpha_1_1();
+    assert!(env.stdout(&["list", "-p"]).contains("up to date"));
+    assert!(env.stdout(&["list", "-p", "-r"]).contains("outdated"));
+}

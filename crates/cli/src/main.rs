@@ -17,7 +17,7 @@ use crate::{scope::Scope, source::Catalog};
 #[command(name = "fak", version, about)]
 struct Cli {
     /// Act on the current project's `.claude/skills` instead of `~/.claude/skills`.
-    #[arg(long, global = true)]
+    #[arg(long, short, global = true)]
     project: bool,
 
     /// Machine-readable output (for `list` and `outdated`).
@@ -25,7 +25,7 @@ struct Cli {
     json: bool,
 
     /// Fetch the skill sources now, even if the cached copies are recent.
-    #[arg(long, global = true)]
+    #[arg(long, short, global = true)]
     refresh: bool,
 
     #[command(subcommand)]
