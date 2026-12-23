@@ -6,7 +6,7 @@ use std::{collections::BTreeMap, fs, io, path::Path};
 use semver::Version;
 use serde::{Deserialize, Serialize};
 
-use crate::{DEFAULT_SOURCE, Error, Result, error::IoContext};
+use crate::{DEFAULT_SOURCE, Error, Result, error::IoContext, files};
 
 /// File name of the state file, inside the scope's `.claude` folder.
 pub const STATE_FILE: &str = "fefou-ai-kit.json";
@@ -148,18 +148,11 @@ impl State {
         Ok(serde_json::from_value(json)?)
     }
 
-    /// Writes the file atomically: to a temp file next to it, then renamed over it,
-    /// so a crash never leaves a half-written state file.
+    /// Writes the file atomically, so a crash never leaves a half-written state file.
     pub fn save(&self, path: &Path) -> Result<()> {
-        if let Some(parent) = path.parent() {
-            fs::create_dir_all(parent).at(parent)?;
-        }
         let mut json = serde_json::to_string_pretty(self).expect("State always serializes");
         json.push('\n');
-
-        let tmp = path.with_file_name(format!("{STATE_FILE}.tmp"));
-        fs::write(&tmp, json).at(&tmp)?;
-        fs::rename(&tmp, path).at(path)
+        files::write_atomic(path, &json)
     }
 }
 

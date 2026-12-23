@@ -104,6 +104,7 @@ fn run(fak: &PathBuf, api: &str, args: &[&str]) -> assert_cmd::assert::Assert {
         .args(args)
         .env("FAK_GITHUB_API", api)
         .env("FAK_CACHE_DIR", fak.parent().unwrap().join("cache"))
+        .env("FAK_DATA_DIR", fak.parent().unwrap().join("data"))
         .env("NO_COLOR", "1")
         .assert()
 }
@@ -158,6 +159,7 @@ fn never_sends_the_github_token_to_another_host() {
         .args(["self-update", "--check"])
         .env("FAK_GITHUB_API", &github.api)
         .env("FAK_CACHE_DIR", fak.parent().unwrap().join("cache"))
+        .env("FAK_DATA_DIR", fak.parent().unwrap().join("data"))
         .env("GITHUB_TOKEN", "secret")
         .assert()
         .success();

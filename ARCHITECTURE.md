@@ -36,8 +36,8 @@ Two things travel separately:
 
 | Crate | Depends on | Role |
 |---|---|---|
-| `fak-core` (`crates/core`) | serde, semver, sha2 | Everything both tools need: parsing `SKILL.md` frontmatter and `CHANGELOG.md`, the source list, the state file, copying and hashing folders. No terminal output, no network, no `git`. |
-| `fak` (`crates/cli`) | core, clap, ureq, dialoguer | The shipped binary. `source.rs` (sources and their git caches), `scope.rs` (where to install), `status.rs` (sources vs installed), `review.rs` (files an update changes), `store.rs` (all file moves), `release.rs` (GitHub releases), one file per command in `commands/`. |
+| `fak-core` (`crates/core`) | serde, semver, sha2 | Everything both tools need: parsing `SKILL.md` frontmatter and `CHANGELOG.md`, the source list, the state file, the project index, copying and hashing folders. No terminal output, no network, no `git`. |
+| `fak` (`crates/cli`) | core, clap, ureq, dialoguer | The shipped binary. `source.rs` (sources and their git caches), `scope.rs` (where to install), `projects.rs` (known projects), `status.rs` (sources vs installed), `review.rs` (files an update changes), `store.rs` (all file moves), `release.rs` (GitHub releases), one file per command in `commands/`. |
 | `xtask` (`crates/xtask`) | core, clap | Dev-only tool for skill authors, run through the `cargo xtask` alias. Never released. |
 
 `core` returns typed errors (`thiserror`) carrying the file path; the binaries add context with `anyhow`.
@@ -128,6 +128,17 @@ Skills are keyed by installed (prefixed) folder name. For each one it records it
 
 Folders in `skills/` that are not in the state file belong to the user and are never touched without `--force`.
 
+### The project index
+
+`fak list all` needs to know which projects have skills. `projects.json`, in the data folder (`~/.local/share/fefou-ai-kit` on Linux), lists their root folders and nothing else.
+
+- **Only paths, no versions.** Each project's state file stays the single source of truth. It may be committed, so a `git pull` can change it without `fak` running: copied versions would go stale.
+- **JSON, not SQLite.** A sorted list of paths needs no queries, and SQLite is a large C build.
+- **The data folder, not the cache,** which users may delete at any time.
+- **Updated in one place,** `projects::track`, called by `main` after every `--project` command, even a failed one. It compares the index with the project's state file, so it repairs itself: a project missing from the index comes back with the next such command.
+- **Never blocking:** failing to update the index is a warning. Only `list all` needs it to be readable.
+- `list all` drops projects whose state file is gone or empty, but keeps those whose state it can't read.
+
 ### File moves: stage, then rename
 
 `store.rs` is the only code that changes installed skill folders. Every change:
@@ -184,7 +195,7 @@ Skill checks are written in Rust as a workspace member, using the standard [xtas
 ### Testing
 
 - `core` has unit tests next to the code.
-- `crates/cli/tests/cli.rs` runs the real `fak` binary end to end against a throwaway git repo. Every path is redirected with environment variables (`FAK_REPO`, `FAK_CACHE_DIR`, `FAK_CONFIG_DIR`, `CLAUDE_CONFIG_DIR`), which are also user features. Other sources are more throwaway repos, listed in the test repo's `sources.json` with `file://` URLs.
+- `crates/cli/tests/cli.rs` runs the real `fak` binary end to end against a throwaway git repo. Every path is redirected with environment variables (`FAK_REPO`, `FAK_CACHE_DIR`, `FAK_CONFIG_DIR`, `FAK_DATA_DIR`, `CLAUDE_CONFIG_DIR`), which are also user features. Other sources are more throwaway repos, listed in the test repo's `sources.json` with `file://` URLs.
 - `crates/cli/tests/self_update.rs` serves a fake GitHub API from a local HTTP server (`FAK_GITHUB_API`) and lets a copy of `fak` really replace itself.
 - A test checks that every skill in the repo is valid, so a plain `cargo test` catches a forgotten CHANGELOG entry.
 - The interactive menus are the one part not covered automatically, because they need a terminal.

@@ -4,7 +4,8 @@ use std::{
 };
 
 use crate::{
-    changelog::ChangelogError, skill::ManifestError, sources::SourcesError, state::StateError,
+    changelog::ChangelogError, projects::ProjectsError, skill::ManifestError,
+    sources::SourcesError, state::StateError,
 };
 
 /// Errors from reading skills and state files.
@@ -44,6 +45,12 @@ pub enum Error {
         path: PathBuf,
         #[source]
         source: StateError,
+    },
+    #[error("invalid list of projects {}", path.display())]
+    Projects {
+        path: PathBuf,
+        #[source]
+        source: ProjectsError,
     },
 }
 

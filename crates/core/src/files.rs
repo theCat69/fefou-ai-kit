@@ -99,6 +99,19 @@ fn collect_files(root: &Path, dir: &Path, out: &mut Vec<(String, PathBuf)>) -> R
     Ok(())
 }
 
+/// Writes a file atomically, creating its folder if needed: to a temp file next to it, then
+/// renamed over it, so a crash never leaves it half-written.
+pub fn write_atomic(path: &Path, content: &str) -> Result<()> {
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent).at(parent)?;
+    }
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(".tmp");
+    let tmp = PathBuf::from(tmp);
+    fs::write(&tmp, content).at(&tmp)?;
+    fs::rename(&tmp, path).at(path)
+}
+
 /// Removes a file, folder or symlink if it exists.
 pub fn remove_if_exists(path: &Path) -> Result<()> {
     // `symlink_metadata` looks at the link itself: a dangling symlink still "exists".

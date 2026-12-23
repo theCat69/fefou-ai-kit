@@ -46,6 +46,7 @@ Skills land in `~/.claude/skills/`, where Claude Code finds them, under their so
 | Command | What it does |
 |---|---|
 | `fak list` | All skills, available and installed, with their source and status. |
+| `fak list all` | The same, then the skills installed in each of your projects, under the project's root folder. With `--project`, only the projects (see [All your projects](#all-your-projects)). |
 | `fak info <skill>` | Description, source, install status and full CHANGELOG. Versions an update would bring are marked `new`. |
 | `fak install <skill>...` | Installs skills. Refuses to replace a folder `fak` did not install (`--force` to override). |
 | `fak uninstall <skill>...` | Removes skills. Refuses if you edited them (`--force` to override). Never touches folders `fak` did not install. |
@@ -130,6 +131,13 @@ To change the list for yourself, write a `sources.json` in the same format in `~
 The project is the nearest folder above the current one that contains `.git`, or the current folder if there is none.
 The user folder follows `CLAUDE_CONFIG_DIR` if it is set, like Claude Code does.
 
+### All your projects
+
+`fak list all` finds your projects in `~/.local/share/fefou-ai-kit/projects.json` (Linux), a list of project root folders. The versions are read from each project's own state file.
+
+- Any skill command with `--project` adds the current project to the list if `fak` installed skills in it. For a project set up with an older `fak`, or cloned with its skills, run `fak list --project` there once.
+- A project leaves the list when its last skill is uninstalled, or when `fak list all` finds its skills or its folder gone. If you moved it, run `fak list --project` in the new place.
+
 ### The state file
 
 `fefou-ai-kit.json` records what `fak` installed in a scope. Example:
@@ -194,6 +202,7 @@ The replaced files, edits included, are kept as the backup, so `fak rollback <sk
 ```
 
 `installed` and `available` are the version, or the short revision of a skill without one, and `null` when they don't apply.
+`fak list all --json` adds two fields to each object: `scope` (`user` or `project`) and `root`, the project's root folder (`null` in the user scope).
 `fak outdated --json` prints one object per outdated skill, with `name`, `source`, `installed`, `available`, `pinned`, `modified` and `changes`: the CHANGELOG entries (`version`, `date`, `body`) newer than the installed version, newest first.
 For a skill from another repository it adds `files` (`added`, `changed`, `removed`, `scripts`), and `compare_url` when the source is on GitHub and there are no CHANGELOG entries. `installed_as` gives the current name of a skill the update will rename.
 
@@ -249,6 +258,7 @@ The newest entry must match `metadata.version`. Skills may only contain regular 
 | `FAK_REPO` | `https://github.com/theCat69/fefou-ai-kit.git` | Where `fak` skills, and the list of other sources, come from: any URL or path `git clone` accepts. |
 | `FAK_CACHE_DIR` | `~/.cache/fefou-ai-kit` (Linux) | Clones of the skill sources, and the daily release check. |
 | `FAK_CONFIG_DIR` | `~/.config/fefou-ai-kit` (Linux) | Your own `sources.json`. |
+| `FAK_DATA_DIR` | `~/.local/share/fefou-ai-kit` (Linux) | The list of your projects, for `fak list all`. |
 | `FAK_NO_UPDATE_CHECK` | unset | Set to turn off the once-a-day "new fak available" hint. |
 | `GITHUB_TOKEN` | unset | Optional. Raises GitHub's API rate limit for `self-update`. |
 | `NO_COLOR` | unset | Set to turn off colors. |

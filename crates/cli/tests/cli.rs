@@ -51,6 +51,7 @@ impl Env {
             .env("FAK_CACHE_DIR", self.tmp.path().join("cache"))
             .env("CLAUDE_CONFIG_DIR", self.claude())
             .env("FAK_CONFIG_DIR", self.tmp.path().join("config"))
+            .env("FAK_DATA_DIR", self.tmp.path().join("data"))
             .env("NO_COLOR", "1");
         cmd
     }
@@ -850,4 +851,157 @@ fn short_options_for_project_and_refresh() {
     env.release_alpha_1_1();
     assert!(env.stdout(&["list", "-p"]).contains("up to date"));
     assert!(env.stdout(&["list", "-p", "-r"]).contains("outdated"));
+}
+
+// ---- list all: skills across projects ----
+
+impl Env {
+    /// Another project folder, with its own `.git`.
+    fn other_project(&self, name: &str) -> PathBuf {
+        let root = self.tmp.path().join(name);
+        fs::create_dir_all(root.join(".git")).unwrap();
+        root
+    }
+
+    fn fak_in(&self, dir: &Path, args: &[&str]) {
+        self.fak().current_dir(dir).args(args).assert().success();
+    }
+
+    /// The project roots in the index.
+    fn known_projects(&self) -> Vec<PathBuf> {
+        let json = fs::read_to_string(self.tmp.path().join("data/projects.json")).unwrap();
+        let index: Value = serde_json::from_str(&json).unwrap();
+        serde_json::from_value(index["projects"].clone()).unwrap()
+    }
+}
+
+/// `path` as `fak` sees it from inside (macOS temp folders are behind a symlink).
+fn real(path: &Path) -> PathBuf {
+    if cfg!(windows) {
+        path.to_path_buf() // canonicalize would add a verbatim prefix
+    } else {
+        fs::canonicalize(path).unwrap()
+    }
+}
+
+#[test]
+fn list_all_covers_the_user_scope_and_every_project() {
+    let env = Env::new();
+    let other = env.other_project("other");
+    env.stdout(&["install", "alpha"]);
+    env.stdout(&["install", "--project", "beta"]);
+    env.fak_in(&other, &["install", "--project", "alpha"]);
+    let (project, other) = (real(&env.project()), real(&other));
+    assert_eq!(env.known_projects(), [other.clone(), project.clone()]);
+
+    let out = env.stdout(&["list", "all"]);
+    assert!(out.contains("user scope"), "{out}");
+    assert!(out.contains(project.to_str().unwrap()), "{out}");
+    assert!(out.contains(other.to_str().unwrap()), "{out}");
+    // Available but not installed skills are listed for the user scope only.
+    assert_eq!(out.matches("not installed").count(), 1, "{out}");
+
+    let out = env.stdout(&["list", "all", "--project"]);
+    assert!(!out.contains("user scope"), "{out}");
+    assert!(out.contains(project.to_str().unwrap()), "{out}");
+    assert!(out.contains(other.to_str().unwrap()), "{out}");
+
+    // Without `all`, only the scope asked for.
+    let out = env.stdout(&["list"]);
+    assert!(!out.contains(other.to_str().unwrap()), "{out}");
+    let out = env.stdout(&["list", "--project"]);
+    assert!(out.contains("project scope"), "{out}");
+    assert!(!out.contains(other.to_str().unwrap()), "{out}");
+}
+
+#[test]
+fn list_all_json_locates_each_skill() {
+    let env = Env::new();
+    env.stdout(&["install", "alpha"]);
+    env.stdout(&["install", "--project", "beta"]);
+
+    let project_row = serde_json::json!({
+        "scope": "project", "root": real(&env.project()), "name": "fak-beta", "source": "fak",
+        "installed": "0.1.0", "available": "0.1.0", "status": "up to date",
+        "modified": false, "pinned": false
+    });
+    let all: Value = serde_json::from_str(&env.stdout(&["list", "all", "--json"])).unwrap();
+    assert_eq!(all.as_array().unwrap().len(), 3, "{all}");
+    assert_eq!(all[0]["scope"], "user");
+    assert_eq!(all[0]["root"], Value::Null);
+    assert_eq!(all[2], project_row);
+
+    let projects = env.stdout(&["list", "all", "--project", "--json"]);
+    let projects: Value = serde_json::from_str(&projects).unwrap();
+    assert_eq!(projects, serde_json::json!([project_row]));
+}
+
+#[test]
+fn projects_leave_the_list_when_emptied_or_deleted() {
+    let env = Env::new();
+    let other = env.other_project("other");
+    env.stdout(&["install", "--project", "alpha"]);
+    env.fak_in(&other, &["install", "--project", "alpha"]);
+
+    env.stdout(&["uninstall", "--project", "alpha"]);
+    assert_eq!(env.known_projects(), [real(&other)]);
+
+    fs::remove_dir_all(&other).unwrap();
+    let out = env.fak().args(["list", "all"]).assert().success();
+    let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    assert!(err.contains("removed from the list of projects"), "{err}");
+    assert!(env.known_projects().is_empty());
+
+    let out = env.stdout(&["list", "all"]);
+    assert!(out.contains("No known project"), "{out}");
+}
+
+#[test]
+fn list_all_skips_but_keeps_a_project_with_an_unreadable_state() {
+    let env = Env::new();
+    let other = env.other_project("other");
+    env.stdout(&["install", "--project", "beta"]);
+    env.fak_in(&other, &["install", "--project", "alpha"]);
+    fs::write(other.join(".claude/fefou-ai-kit.json"), "broken").unwrap();
+
+    let out = env.fak().args(["list", "all"]).assert().success();
+    let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    assert!(err.contains("skipping"), "{err}");
+    let out = String::from_utf8(out.get_output().stdout.clone()).unwrap();
+    assert!(
+        out.contains(real(&env.project()).to_str().unwrap()),
+        "{out}"
+    );
+    assert_eq!(env.known_projects().len(), 2);
+}
+
+#[test]
+fn projects_from_before_the_index_are_found_by_any_project_command() {
+    let env = Env::new();
+    env.stdout(&["install", "--project", "alpha"]);
+    let index = env.tmp.path().join("data/projects.json");
+
+    for args in [&["list", "--project"][..], &["list", "all", "--project"]] {
+        fs::remove_file(&index).unwrap();
+        assert!(env.stdout(args).contains("fak-alpha"));
+        assert_eq!(env.known_projects(), [real(&env.project())]);
+    }
+}
+
+#[test]
+fn a_broken_index_does_not_fail_an_install() {
+    let env = Env::new();
+    let index = env.tmp.path().join("data/projects.json");
+    fs::create_dir_all(index.parent().unwrap()).unwrap();
+    fs::write(&index, "broken").unwrap();
+
+    let out = env
+        .fak()
+        .args(["install", "--project", "alpha"])
+        .assert()
+        .success();
+    let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+    assert!(err.contains("cannot update the list of projects"), "{err}");
+    let err = env.stderr_of_failure(&["list", "all"]);
+    assert!(err.contains("invalid list of projects"), "{err}");
 }

@@ -396,6 +396,16 @@ pub fn config_dir() -> Result<PathBuf> {
     Ok(dirs.config_dir().join("fefou-ai-kit"))
 }
 
+/// fak's data folder, which holds the list of projects: `$FAK_DATA_DIR`, else e.g.
+/// `~/.local/share/fefou-ai-kit` on Linux. Not the cache folder, which users may delete.
+pub fn data_dir() -> Result<PathBuf> {
+    if let Some(dir) = env::var_os("FAK_DATA_DIR").filter(|d| !d.is_empty()) {
+        return Ok(PathBuf::from(dir));
+    }
+    let dirs = directories::BaseDirs::new().context("cannot find your home folder")?;
+    Ok(dirs.data_local_dir().join("fefou-ai-kit"))
+}
+
 fn is_fresh(marker: &Path) -> bool {
     fs::metadata(marker)
         .and_then(|m| m.modified())

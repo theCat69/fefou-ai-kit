@@ -4,11 +4,13 @@
 //! - [`changelog`]: parse `CHANGELOG.md`, list the entries newer than an installed version
 //! - [`files`]: copy a skill folder, hash its content to detect local edits
 //! - [`state`]: the per-scope JSON file recording installed skills
+//! - [`projects`]: the index of projects with installed skills
 //! - [`sources`]: the other git repos skills come from, their prefixes and filters
 
 pub mod changelog;
 pub mod error;
 pub mod files;
+pub mod projects;
 pub mod skill;
 pub mod sources;
 pub mod state;

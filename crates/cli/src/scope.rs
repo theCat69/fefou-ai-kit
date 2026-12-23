@@ -26,16 +26,30 @@ impl Scope {
     pub fn resolve(project: bool) -> Result<Self> {
         if project {
             let cwd = env::current_dir().context("cannot read the current folder")?;
-            Ok(Self {
-                kind: Kind::Project,
-                claude_dir: project_root(&cwd).join(".claude"),
-            })
+            Ok(Self::project_at(&project_root(&cwd)))
         } else {
-            Ok(Self {
-                kind: Kind::User,
-                claude_dir: user_claude_dir()?,
-            })
+            Self::user()
         }
+    }
+
+    pub fn user() -> Result<Self> {
+        Ok(Self {
+            kind: Kind::User,
+            claude_dir: user_claude_dir()?,
+        })
+    }
+
+    /// The scope of the project whose root folder is `root`.
+    pub fn project_at(root: &Path) -> Self {
+        Self {
+            kind: Kind::Project,
+            claude_dir: root.join(".claude"),
+        }
+    }
+
+    /// The folder holding this scope's `.claude`: for a project, its root.
+    pub fn root(&self) -> &Path {
+        self.claude_dir.parent().unwrap_or(&self.claude_dir)
     }
 
     pub fn skills_dir(&self) -> PathBuf {

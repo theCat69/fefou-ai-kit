@@ -9,6 +9,7 @@ When a version is released, its entry becomes the GitHub release notes.
 
 ### Added
 - `fak list`, `fak info`, `fak install` and `fak uninstall`, for your user folder or, with `--project`, for the current project.
+- `fak list all`: your user skills, then those installed in each of your projects, with their versions and the project's root folder. `fak list all --project` lists only the projects. For a project set up with an earlier `fak`, run `fak list --project` in it once.
 - `-p` and `-r`, short for `--project` and `--refresh`.
 - `fak outdated`: the CHANGELOG entries since your installed version of each skill.
 - `fak update`: pick skills in a menu, name them, or update them all with `--all`. Skills you edited are never replaced without asking.

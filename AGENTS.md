@@ -32,7 +32,7 @@ Run format, lint, test and `xtask validate` before considering a change done, an
 
 - **Don't run `cargo xtask eval`** unless the user asks: it runs Claude and costs money.
 - **Don't create tags, releases or GitHub workflow runs** unless asked: a `v*` tag publishes a release.
-- **Don't run `fak` against the real `~/.claude`** to test. Set `CLAUDE_CONFIG_DIR` and `FAK_CACHE_DIR` to temporary folders (under `target/`).
+- **Don't run `fak` against the real `~/.claude`** to test. Set `CLAUDE_CONFIG_DIR`, `FAK_CACHE_DIR` and `FAK_DATA_DIR` to temporary folders (under `target/`).
 - **Don't add a dependency** without saying so and why. In particular: no tokio or other async runtime, no libgit2 or gix, no openssl, no `aws-lc-rs`. Build time is a project goal.
 - **Don't commit or push** unless asked.
 
@@ -84,7 +84,7 @@ It becomes the release notes.
 ## Tests
 
 - Unit tests go next to the code (`#[cfg(test)] mod tests`).
-- Anything a user can observe gets an end-to-end test in `crates/cli/tests/cli.rs`. Its `Env` helper builds a throwaway git repo of skills and runs the real `fak` binary with `FAK_REPO`, `FAK_CACHE_DIR`, `FAK_CONFIG_DIR` and `CLAUDE_CONFIG_DIR` pointing into a temp folder. `with_other_source` adds a second throwaway repo as source `matt`.
+- Anything a user can observe gets an end-to-end test in `crates/cli/tests/cli.rs`. Its `Env` helper builds a throwaway git repo of skills and runs the real `fak` binary with `FAK_REPO`, `FAK_CACHE_DIR`, `FAK_CONFIG_DIR`, `FAK_DATA_DIR` and `CLAUDE_CONFIG_DIR` pointing into a temp folder. `with_other_source` adds a second throwaway repo as source `matt`.
 - `crates/cli/tests/self_update.rs` fakes the GitHub API with a local HTTP server (`FAK_GITHUB_API`).
 - Skill scripts are tested in `tests/skills/`, never inside the skill folder (`fak` installs everything there). `-B` keeps Python from writing `__pycache__` into the skill.
 - Tests must not touch the network (except localhost), the real home folder, or the real `~/.claude`.

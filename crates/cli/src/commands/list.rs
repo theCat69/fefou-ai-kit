@@ -2,10 +2,11 @@ use anyhow::Result;
 use serde::Serialize;
 
 use crate::{
-    scope::Scope,
+    projects,
+    scope::{Kind, Scope},
     source::Catalog,
     status::{self, Row, Status},
-    ui::{self, BOLD, DIM, GREEN, RED, YELLOW},
+    ui::{self, BOLD, CYAN, DIM, GREEN, RED, YELLOW},
 };
 
 /// One line of `fak list --json`. Versions are `metadata.version`, or a skill's short git
@@ -21,38 +22,108 @@ struct JsonRow<'a> {
     pinned: bool,
 }
 
+impl<'a> JsonRow<'a> {
+    fn new(row: &'a Row) -> Self {
+        Self {
+            name: &row.name,
+            source: row.source(),
+            installed: row.installed_label(),
+            available: row.available_label(),
+            status: row.status().label(),
+            modified: row.modified,
+            pinned: row.installed.as_ref().is_some_and(|i| i.pinned),
+        }
+    }
+}
+
+/// One line of `fak list all --json`: the same, plus where the skill is.
+#[derive(Serialize)]
+struct LocatedJsonRow<'a> {
+    scope: &'static str,
+    /// Root folder of the project; `null` in the user scope.
+    root: Option<String>,
+    #[serde(flatten)]
+    row: JsonRow<'a>,
+}
+
 pub fn run(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
     let skills = catalog.skills();
     let rows = status::collect(scope, &skills)?;
 
     if json {
-        let out: Vec<_> = rows
-            .iter()
-            .map(|row| JsonRow {
-                name: &row.name,
-                source: row.source(),
-                installed: row.installed_label(),
-                available: row.available_label(),
-                status: row.status().label(),
-                modified: row.modified,
-                pinned: row.installed.as_ref().is_some_and(|i| i.pinned),
-            })
-            .collect();
+        let out: Vec<_> = rows.iter().map(JsonRow::new).collect();
         println!("{}", serde_json::to_string_pretty(&out)?);
         return Ok(());
     }
 
     print_table(&rows);
+    anstream::println!(
+        "\n{}",
+        ui::paint(DIM, format!("{scope} · {}", commits(catalog)))
+    );
+    Ok(())
+}
+
+/// `fak list all`: the user scope, then every known project; only the projects when `scope`
+/// is a project. Projects show only what they have installed: repeating the whole catalog
+/// for each one would bury it.
+pub fn run_all(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
+    let skills = catalog.skills();
+    let mut listed = Vec::new();
+    if scope.kind == Kind::User {
+        listed.push((scope.clone(), status::collect(scope, &skills)?));
+    }
+    for project in projects::scopes()? {
+        let mut rows = status::collect(&project, &skills)?;
+        rows.retain(|row| row.installed.is_some());
+        listed.push((project, rows));
+    }
+
+    if json {
+        let out: Vec<_> = listed
+            .iter()
+            .flat_map(|(scope, rows)| rows.iter().map(move |row| located(scope, row)))
+            .collect();
+        println!("{}", serde_json::to_string_pretty(&out)?);
+        return Ok(());
+    }
+
+    for (scope, rows) in &listed {
+        let title = match scope.kind {
+            Kind::User => scope.to_string(),
+            Kind::Project => scope.root().display().to_string(),
+        };
+        anstream::println!("{}", ui::paint(CYAN, title));
+        print_table(rows);
+        println!();
+    }
+    if !listed.iter().any(|(s, _)| s.kind == Kind::Project) {
+        println!("No known project. Run `fak list --project` in a project to add it.\n");
+    }
+    anstream::println!("{}", ui::paint(DIM, commits(catalog)));
+    Ok(())
+}
+
+fn located<'a>(scope: &Scope, row: &'a Row) -> LocatedJsonRow<'a> {
+    let (kind, root) = match scope.kind {
+        Kind::User => ("user", None),
+        Kind::Project => ("project", Some(scope.root().display().to_string())),
+    };
+    LocatedJsonRow {
+        scope: kind,
+        root,
+        row: JsonRow::new(row),
+    }
+}
+
+/// The commit each source is at: `fak at 1234567, matt at 89abcde`.
+fn commits(catalog: &Catalog) -> String {
     let commits: Vec<String> = catalog
         .sources
         .iter()
         .map(|s| format!("{} at {}", s.prefix(), &s.commit[..7]))
         .collect();
-    anstream::println!(
-        "\n{}",
-        ui::paint(DIM, format!("{scope} · {}", commits.join(", ")))
-    );
-    Ok(())
+    commits.join(", ")
 }
 
 fn print_table(rows: &[Row]) {

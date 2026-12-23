@@ -1,4 +1,5 @@
 mod commands;
+mod projects;
 mod release;
 mod review;
 mod scope;
@@ -8,7 +9,7 @@ mod store;
 mod ui;
 
 use anyhow::Result;
-use clap::{Parser, Subcommand};
+use clap::{Parser, Subcommand, ValueEnum};
 
 use crate::{scope::Scope, source::Catalog};
 
@@ -35,7 +36,11 @@ struct Cli {
 #[derive(Subcommand)]
 enum Command {
     /// List installed and available skills with their status.
-    List,
+    List {
+        /// `all`: also list the skills installed in every known project (with `--project`,
+        /// only those).
+        which: Option<Which>,
+    },
     /// Show a skill's description, versions and CHANGELOG.
     Info { skill: String },
     /// Install one or more skills.
@@ -83,12 +88,26 @@ enum Command {
     },
 }
 
+#[derive(Clone, Copy, ValueEnum)]
+enum Which {
+    All,
+}
+
 fn main() -> Result<()> {
     let cli = Cli::parse();
     let scope = Scope::resolve(cli.project)?;
 
     let result = match &cli.command {
-        Command::List => commands::list::run(&scope, &Catalog::load(cli.refresh)?, cli.json),
+        Command::List { which: None } => {
+            commands::list::run(&scope, &Catalog::load(cli.refresh)?, cli.json)
+        }
+        Command::List {
+            which: Some(Which::All),
+        } => {
+            // First, so a project fak didn't know yet is already in this list.
+            projects::track(&scope);
+            commands::list::run_all(&scope, &Catalog::load(cli.refresh)?, cli.json)
+        }
         Command::Info { skill } => commands::info::run(&scope, &Catalog::load(cli.refresh)?, skill),
         Command::Install { skills, force } => commands::install::run(
             &scope,
@@ -121,6 +140,8 @@ fn main() -> Result<()> {
         Command::SelfUpdate { check } => return commands::self_update::run(*check),
     };
 
+    // Even after a failure: some skills may have been installed or removed before it.
+    projects::track(&scope);
     if result.is_ok() {
         release::hint_if_outdated();
     }
