@@ -10,17 +10,37 @@ env:
 
 jobs:
   rust:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
       # Picks up rust-toolchain.toml (stable + rustfmt + clippy).
       - uses: actions-rust-lang/setup-rust-toolchain@v1
+        with:
+          # The action sets RUSTFLAGS by default, which would override .cargo/config.toml.
+          rustflags: ""
       - name: Format
+        if: runner.os == 'Linux'
         run: cargo fmt --all --check
       - name: Clippy
         run: cargo clippy --workspace --all-targets -- -D warnings
       - name: Test
         run: cargo test --workspace
+      - name: fak.exe needs no Visual C++ redistributable
+        if: runner.os == 'Windows'
+        shell: bash
+        run: "! grep -aqi vcruntime140 target/debug/fak.exe"
+      - name: Test install.ps1 (Windows PowerShell 5.1)
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: ./tests/install/install.test.ps1 target/debug/fak.exe
+      - name: Test install.ps1 (PowerShell 7)
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: ./tests/install/install.test.ps1 target/debug/fak.exe
 
   skills:
     runs-on: ubuntu-latest

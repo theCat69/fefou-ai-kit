@@ -74,7 +74,7 @@ It becomes the release notes.
 - A change older `fak` versions can't read needs a `SCHEMA` bump and a migration.
 
 **Release contract**
-- The asset name `fak-<target>[.exe]` plus `.sha256` is shared by `.github/workflows/release.yml`, `crates/cli/src/release.rs` and `install.sh`. Change all three together.
+- The asset name `fak-<target>[.exe]` plus `.sha256` is shared by `.github/workflows/release.yml`, `crates/cli/src/release.rs`, `install.sh` and `install.ps1`. Change all four together.
 
 **Style**
 - Comments explain why, not what.
@@ -86,6 +86,8 @@ It becomes the release notes.
 - Unit tests go next to the code (`#[cfg(test)] mod tests`).
 - Anything a user can observe gets an end-to-end test in `crates/cli/tests/cli.rs`. Its `Env` helper builds a throwaway git repo of skills and runs the real `fak` binary with `FAK_REPO`, `FAK_CACHE_DIR`, `FAK_CONFIG_DIR`, `FAK_DATA_DIR` and `CLAUDE_CONFIG_DIR` pointing into a temp folder. `with_other_source` adds a second throwaway repo as source `matt`.
 - `crates/cli/tests/self_update.rs` fakes the GitHub API with a local HTTP server (`FAK_GITHUB_API`).
+- `tests/install/install.test.ps1` tests `install.ps1`, in CI on Windows only: it changes the user's `PATH`.
+- CI runs the Rust tests on Linux, macOS and Windows. Build `file://` URLs in tests with `file_url`.
 - Skill scripts are tested in `tests/skills/`, never inside the skill folder (`fak` installs everything there). `-B` keeps Python from writing `__pycache__` into the skill.
 - Tests must not touch the network (except localhost), the real home folder, or the real `~/.claude`.
 

@@ -1,7 +1,5 @@
 //! `fak self-update` end to end, against a tiny local server pretending to be GitHub.
 //! A *copy* of the fak binary updates itself, so the one cargo built stays intact.
-//! The "new release" is a shell script, so these tests are Unix-only.
-#![cfg(unix)]
 
 use std::{
     fs,
@@ -22,7 +20,21 @@ use tempfile::TempDir;
 
 /// Must match `release::asset_name()` (Linux releases are musl builds).
 const ASSET: &str = concat!("fak-", env!("FAK_TARGET"));
-const NEW_FAK: &str = "#!/bin/sh\necho i am the new fak\n";
+
+/// The "new release": a shell script that says so.
+#[cfg(unix)]
+fn new_fak() -> Vec<u8> {
+    b"#!/bin/sh\necho i am the new fak\n".to_vec()
+}
+
+/// Windows needs a real executable: fak itself, told apart by extra bytes at the end, which
+/// Windows ignores.
+#[cfg(windows)]
+fn new_fak() -> Vec<u8> {
+    let mut exe = fs::read(assert_cmd::cargo::cargo_bin("fak")).unwrap();
+    exe.extend(b"i am the new fak");
+    exe
+}
 
 /// A local server pretending to be GitHub.
 struct FakeGithub {
@@ -38,7 +50,11 @@ fn fake_github(version: &str, checksum: String) -> FakeGithub {
     let flag = Arc::clone(&got_token);
     let listener = TcpListener::bind("127.0.0.1:0").unwrap();
     let base = format!("http://{}", listener.local_addr().unwrap());
-    let asset = ASSET.replace("-linux-gnu", "-linux-musl");
+    let asset = format!(
+        "{}{}",
+        ASSET.replace("-linux-gnu", "-linux-musl"),
+        std::env::consts::EXE_SUFFIX
+    );
     let release = format!(
         r#"{{"tag_name":"v{version}","assets":[
             {{"name":"{asset}","browser_download_url":"{base}/download/bin"}},
@@ -62,17 +78,18 @@ fn fake_github(version: &str, checksum: String) -> FakeGithub {
 
             let path = request_line.split_whitespace().nth(1).unwrap_or("");
             let body = match path {
-                p if p.ends_with("/releases/latest") => release.clone(),
-                "/download/bin" => NEW_FAK.to_owned(),
-                "/download/sum" => format!("{checksum}  {asset}\n"),
-                _ => String::new(),
+                p if p.ends_with("/releases/latest") => release.clone().into_bytes(),
+                "/download/bin" => new_fak(),
+                "/download/sum" => format!("{checksum}  {asset}\n").into_bytes(),
+                _ => Vec::new(),
             };
             write!(
                 stream,
-                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
                 body.len()
             )
             .unwrap();
+            stream.write_all(&body).unwrap();
         }
     });
     FakeGithub {
@@ -84,7 +101,9 @@ fn fake_github(version: &str, checksum: String) -> FakeGithub {
 /// A copy of the built fak in a temp folder.
 fn copy_of_fak() -> (TempDir, PathBuf) {
     let tmp = tempfile::tempdir().unwrap();
-    let fak = tmp.path().join("fak");
+    let fak = tmp
+        .path()
+        .join(format!("fak{}", std::env::consts::EXE_SUFFIX));
     fs::copy(assert_cmd::cargo::cargo_bin("fak"), &fak).unwrap();
 
     // Tests run on parallel threads: a child process spawned by another test while this copy
@@ -116,7 +135,7 @@ fn stdout(assert: &assert_cmd::assert::Assert) -> String {
 #[test]
 fn replaces_itself_with_the_latest_release() {
     let (_tmp, fak) = copy_of_fak();
-    let api = fake_github("99.0.0", fak_core::files::sha256_hex(NEW_FAK.as_bytes())).api;
+    let api = fake_github("99.0.0", fak_core::files::sha256_hex(&new_fak())).api;
 
     let out = run(&fak, &api, &["self-update", "--check"]).success();
     assert!(stdout(&out).contains("fak 99.0.0 is available"));
@@ -124,8 +143,14 @@ fn replaces_itself_with_the_latest_release() {
     let out = run(&fak, &api, &["self-update"]).success();
     assert!(stdout(&out).contains("updated fak"), "{}", stdout(&out));
 
-    let new = StdCommand::new(&fak).output().unwrap();
-    assert_eq!(String::from_utf8_lossy(&new.stdout), "i am the new fak\n");
+    assert!(fs::read(&fak).unwrap() == new_fak());
+    let new = StdCommand::new(&fak).arg("--version").output().unwrap();
+    let expected = if cfg!(windows) {
+        "fak "
+    } else {
+        "i am the new fak"
+    };
+    assert!(String::from_utf8_lossy(&new.stdout).starts_with(expected));
 }
 
 #[test]

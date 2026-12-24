@@ -11,6 +11,12 @@ use assert_cmd::Command;
 use serde_json::Value;
 use tempfile::TempDir;
 
+/// `file:///tmp/x`, or `file:///C:/x` on Windows.
+fn file_url(path: &Path) -> String {
+    let path = path.to_str().unwrap().replace('\\', "/");
+    format!("file:///{}", path.trim_start_matches('/'))
+}
+
 struct Env {
     tmp: TempDir,
 }
@@ -47,7 +53,7 @@ impl Env {
     fn fak(&self) -> Command {
         let mut cmd = Command::cargo_bin("fak").unwrap();
         cmd.current_dir(self.project())
-            .env("FAK_REPO", format!("file://{}", self.upstream().display()))
+            .env("FAK_REPO", file_url(&self.upstream()))
             .env("FAK_CACHE_DIR", self.tmp.path().join("cache"))
             .env("CLAUDE_CONFIG_DIR", self.claude())
             .env("FAK_CONFIG_DIR", self.tmp.path().join("config"))
@@ -510,7 +516,7 @@ impl Env {
         self.commit_in(&self.other(), "initial");
 
         self.write_sources(&format!(
-            r#"{{"sources": [{{"prefix": "matt", "url": "file://{}", "include": ["grilling"]}}]}}"#,
+            r#"{{"sources": [{{"prefix": "matt", "url": "{}", "include": ["grilling"]}}]}}"#,
             self.other().display()
         ));
         self
@@ -658,7 +664,7 @@ fn a_name_in_several_sources_must_be_prefixed() {
     env.write_other_skill("misc/alpha", "alpha", "Other alpha.");
     env.commit_in(&env.other(), "alpha");
     env.write_sources(&format!(
-        r#"{{"sources": [{{"prefix": "matt", "url": "file://{}"}}]}}"#,
+        r#"{{"sources": [{{"prefix": "matt", "url": "{}"}}]}}"#,
         env.other().display()
     ));
 
@@ -747,7 +753,7 @@ fn a_frontmatter_source_without_changelog_does_not_block_updates() {
     };
     versioned("1.0.0");
     env.write_sources(&format!(
-        r#"{{"sources": [{{"prefix": "matt", "url": "file://{}", "track": "frontmatter", "include": ["grilling"]}}]}}"#,
+        r#"{{"sources": [{{"prefix": "matt", "url": "{}", "track": "frontmatter", "include": ["grilling"]}}]}}"#,
         env.other().display()
     ));
     env.stdout(&["--refresh", "install", "matt-grilling"]);
@@ -825,7 +831,7 @@ fn a_source_tracked_by_tag_ignores_untagged_commits() {
     env.with_other_source();
     env.git_in(&env.other(), &["tag", "v1.0.0"]);
     env.write_sources(&format!(
-        r#"{{"sources": [{{"prefix": "matt", "url": "file://{}", "track": "tag", "include": ["grilling"]}}]}}"#,
+        r#"{{"sources": [{{"prefix": "matt", "url": "{}", "track": "tag", "include": ["grilling"]}}]}}"#,
         env.other().display()
     ));
     env.stdout(&["install", "grilling"]);
