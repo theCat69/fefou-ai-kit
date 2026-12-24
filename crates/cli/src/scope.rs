@@ -52,6 +52,14 @@ impl Scope {
         self.claude_dir.parent().unwrap_or(&self.claude_dir)
     }
 
+    /// How to name this scope among several: a project by its root folder.
+    pub fn place(&self) -> String {
+        match self.kind {
+            Kind::User => self.to_string(),
+            Kind::Project => self.root().display().to_string(),
+        }
+    }
+
     pub fn skills_dir(&self) -> PathBuf {
         self.claude_dir.join("skills")
     }

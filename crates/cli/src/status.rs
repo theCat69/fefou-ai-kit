@@ -159,6 +159,17 @@ pub struct Pending<'s, 'a> {
 }
 
 impl Pending<'_, '_> {
+    /// Whether `other` brings the same changes from the same starting point, in another scope.
+    pub fn same_update(&self, other: &Self) -> bool {
+        self.name() == other.name()
+            && self.key == other.key
+            && self.installed.label() == other.installed.label()
+            && self.installed.commit == other.installed.commit
+            && self.installed.pinned == other.installed.pinned
+            && self.modified == other.modified
+            && self.files == other.files
+    }
+
     /// The name it will be installed under.
     pub fn name(&self) -> &str {
         &self.available.name

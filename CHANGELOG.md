@@ -13,6 +13,7 @@ When a version is released, its entry becomes the GitHub release notes.
 - `-p` and `-r`, short for `--project` and `--refresh`.
 - `fak outdated`: the CHANGELOG entries since your installed version of each skill.
 - `fak update`: pick skills in a menu, name them, or update them all with `--all`. Skills you edited are never replaced without asking.
+- `fak update all`: update the skills of your user folder and of all your projects in one go. `fak update all --project` updates only the projects.
 - `fak pin` and `fak unpin`, to keep a skill out of `fak update --all`.
 - `fak rollback`: go back to the version an update replaced, and forward again.
 - `fak self-update`, with SHA-256 verification, and a once-a-day hint when a new `fak` is available.
