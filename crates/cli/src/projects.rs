@@ -28,21 +28,25 @@ fn try_track(scope: &Scope) -> Result<()> {
     if scope.kind != Kind::Project || scope.same_folder(&Scope::user()?) {
         return Ok(());
     }
+    let state_path = scope.state_path();
     // Unreadable state: the command already reported it, and we can't tell what is installed.
-    let Ok(state) = State::load(&scope.state_path()) else {
+    let Ok(state) = State::load(&state_path) else {
         return Ok(());
     };
     let path = index_path()?;
-    let mut index = Projects::load(&path)?;
     let root = scope.root();
-    let changed = if state.skills.is_empty() {
-        index.roots.remove(root)
-    } else {
-        index.roots.insert(root.to_path_buf())
-    };
-    if changed {
-        index.save(&path)?;
+    let has_skills = !state.skills.is_empty();
+    // Most commands change nothing: don't take the lock for them.
+    if Projects::load(&path)?.roots.contains(root) == has_skills {
+        return Ok(());
     }
+    Projects::update(&path, |roots| {
+        if has_skills {
+            roots.insert(root.to_path_buf())
+        } else {
+            roots.remove(root)
+        }
+    })?;
     Ok(())
 }
 
@@ -70,28 +74,30 @@ pub fn everywhere(scope: &Scope) -> Result<Vec<Scope>> {
 /// emptied since are dropped from the index; one whose state can't be read is kept.
 fn scopes() -> Result<Vec<Scope>> {
     let path = index_path()?;
-    let mut index = Projects::load(&path)?;
-    let known = index.roots.len();
     let mut scopes = Vec::new();
+    let mut gone = Vec::new();
 
-    index.roots.retain(|root| {
-        let scope = Scope::project_at(root);
-        match State::load(&scope.state_path()) {
-            Ok(state) if state.skills.is_empty() => {
-                ui::progress(&format!(
-                    "{} has no skills installed by fak anymore: removed from the list of projects",
-                    root.display()
-                ));
-                return false;
-            }
-            // Unreadable ones too: the caller reports them.
-            _ => scopes.push(scope),
+    for root in Projects::load(&path)?.roots {
+        let scope = Scope::project_at(&root);
+        let state_path = scope.state_path();
+        if State::load(&state_path).is_ok_and(|s| s.skills.is_empty()) {
+            ui::progress(&format!(
+                "{} has no skills installed by fak anymore: removed from the list of projects",
+                root.display()
+            ));
+            gone.push(root);
+        } else {
+            scopes.push(scope);
         }
-        true
-    });
+    }
 
-    if index.roots.len() != known
-        && let Err(e) = index.save(&path)
+    if !gone.is_empty()
+        && let Err(e) = Projects::update(&path, |roots| {
+            gone.iter().for_each(|root| {
+                roots.remove(root);
+            });
+            true
+        })
     {
         ui::warn(&format!("cannot update the list of projects: {e}"));
     }
