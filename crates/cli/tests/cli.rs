@@ -140,6 +140,8 @@ fn install_copies_files_and_records_state() {
     assert!(skills.join("fak-alpha/SKILL.md").is_file());
     assert!(skills.join("fak-beta/scripts/run.sh").is_file());
     assert!(!skills.join(".fak-new-alpha").exists());
+    // As published, even where git is set to convert to CRLF (Git for Windows' default).
+    assert!(!env.skill_md("fak-alpha").contains('\r'));
 
     let state = env.state(&env.claude());
     assert_eq!(state["skills"]["fak-alpha"]["version"], "1.0.0");
@@ -517,7 +519,7 @@ impl Env {
 
         self.write_sources(&format!(
             r#"{{"sources": [{{"prefix": "matt", "url": "{}", "include": ["grilling"]}}]}}"#,
-            self.other().display()
+            file_url(&self.other())
         ));
         self
     }
@@ -665,7 +667,7 @@ fn a_name_in_several_sources_must_be_prefixed() {
     env.commit_in(&env.other(), "alpha");
     env.write_sources(&format!(
         r#"{{"sources": [{{"prefix": "matt", "url": "{}"}}]}}"#,
-        env.other().display()
+        file_url(&env.other())
     ));
 
     let err = env.stderr_of_failure(&["install", "alpha"]);
@@ -754,7 +756,7 @@ fn a_frontmatter_source_without_changelog_does_not_block_updates() {
     versioned("1.0.0");
     env.write_sources(&format!(
         r#"{{"sources": [{{"prefix": "matt", "url": "{}", "track": "frontmatter", "include": ["grilling"]}}]}}"#,
-        env.other().display()
+        file_url(&env.other())
     ));
     env.stdout(&["--refresh", "install", "matt-grilling"]);
 
@@ -832,7 +834,7 @@ fn a_source_tracked_by_tag_ignores_untagged_commits() {
     env.git_in(&env.other(), &["tag", "v1.0.0"]);
     env.write_sources(&format!(
         r#"{{"sources": [{{"prefix": "matt", "url": "{}", "track": "tag", "include": ["grilling"]}}]}}"#,
-        env.other().display()
+        file_url(&env.other())
     ));
     env.stdout(&["install", "grilling"]);
 
