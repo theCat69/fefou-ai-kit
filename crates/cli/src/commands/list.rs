@@ -1,4 +1,4 @@
-use anyhow::Result;
+use anyhow::{Result, bail};
 use serde::Serialize;
 
 use crate::{
@@ -70,8 +70,16 @@ pub fn run(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
 pub fn run_all(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
     let skills = catalog.skills();
     let mut listed = Vec::new();
+    let mut skipped = 0;
     for scope in projects::everywhere(scope)? {
-        let mut rows = status::collect(&scope, &skills)?;
+        let mut rows = match status::collect(&scope, &skills) {
+            Ok(rows) => rows,
+            Err(e) => {
+                ui::warn(&format!("skipping {}: {e:#}", scope.place()));
+                skipped += 1;
+                continue;
+            }
+        };
         if scope.kind == Kind::Project {
             rows.retain(|row| row.installed.is_some());
         }
@@ -84,18 +92,21 @@ pub fn run_all(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
             .flat_map(|(scope, rows)| rows.iter().map(move |row| located(scope, row)))
             .collect();
         println!("{}", serde_json::to_string_pretty(&out)?);
-        return Ok(());
+    } else {
+        for (scope, rows) in &listed {
+            anstream::println!("{}", ui::paint(CYAN, scope.place()));
+            print_table(rows);
+            println!();
+        }
+        if skipped == 0 && !listed.iter().any(|(s, _)| s.kind == Kind::Project) {
+            println!("No known project. Run `fak list --project` in a project to add it.\n");
+        }
+        anstream::println!("{}", ui::paint(DIM, commits(catalog)));
     }
-
-    for (scope, rows) in &listed {
-        anstream::println!("{}", ui::paint(CYAN, scope.place()));
-        print_table(rows);
-        println!();
+    // The list is incomplete: a script must be able to tell.
+    if skipped > 0 {
+        bail!("{skipped} folder(s) skipped, see the warnings above");
     }
-    if !listed.iter().any(|(s, _)| s.kind == Kind::Project) {
-        println!("No known project. Run `fak list --project` in a project to add it.\n");
-    }
-    anstream::println!("{}", ui::paint(DIM, commits(catalog)));
     Ok(())
 }
 

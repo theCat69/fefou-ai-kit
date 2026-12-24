@@ -142,7 +142,7 @@ The user folder follows `CLAUDE_CONFIG_DIR` if it is set, like Claude Code does.
 
 - Any skill command with `--project` adds the current project to the list if `fak` installed skills in it. For a project set up with an older `fak`, or cloned with its skills, run `fak list --project` there once.
 - A project leaves the list when its last skill is uninstalled, or when `fak list all` finds its skills or its folder gone. If you moved it, run `fak list --project` in the new place.
-- `fak update all` updates the other projects even if one fails, then exits with an error.
+- `fak list all` and `fak update all` go on with the other folders when one can't be read or updated, then exit with an error.
 
 ### The state file
 

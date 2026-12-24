@@ -58,12 +58,24 @@ pub fn run(scope: &Scope, catalog: &Catalog, names: &[String], opts: &Options) -
 
     // 1. What could be updated.
     let mut items: Vec<Item> = Vec::new();
+    let mut failed = 0;
     for scope in &scopes {
-        let rows = status::collect(scope, &skills)?;
-        let pending = if names.is_empty() {
-            outdated(&rows)?
-        } else {
-            named(scope, &rows, names)?
+        let pending = status::collect(scope, &skills).and_then(|rows| {
+            if names.is_empty() {
+                outdated(&rows)
+            } else {
+                named(scope, &rows, names)
+            }
+        });
+        let pending = match pending {
+            Ok(pending) => pending,
+            // A problem in one project must not hold back the others.
+            Err(e) if everywhere => {
+                ui::warn(&format!("skipping {}: {e:#}", scope.place()));
+                failed += 1;
+                continue;
+            }
+            Err(e) => return Err(e),
         };
         items.extend(pending.into_iter().map(|pending| Item { scope, pending }));
     }
@@ -85,6 +97,7 @@ pub fn run(scope: &Scope, catalog: &Catalog, names: &[String], opts: &Options) -
     }
 
     if items.is_empty() {
+        check_failed(failed)?;
         match (everywhere, scope.kind) {
             (false, _) => println!("Nothing to update in {scope}."),
             (true, Kind::User) => {
@@ -154,7 +167,6 @@ pub fn run(scope: &Scope, catalog: &Catalog, names: &[String], opts: &Options) -
     };
 
     // 3. Apply.
-    let mut failed = 0;
     for Item { scope, pending } in &selected {
         let name = pending.name();
         let place = place(scope);
@@ -176,7 +188,7 @@ pub fn run(scope: &Scope, catalog: &Catalog, names: &[String], opts: &Options) -
                 ui::paint(DIM, pending.installed.label()),
                 ui::paint(CYAN, pending.available.label())
             ),
-            // A problem in one project (a read-only folder, say) must not hold back the others.
+            // Same here: a read-only folder, say.
             Err(e) if everywhere => {
                 ui::warn(&format!("cannot update {name}{place}: {e:#}"));
                 failed += 1;
@@ -184,6 +196,11 @@ pub fn run(scope: &Scope, catalog: &Catalog, names: &[String], opts: &Options) -
             Err(e) => return Err(e),
         }
     }
+    check_failed(failed)
+}
+
+/// An error if some updates failed, or some folders could not be checked at all.
+fn check_failed(failed: usize) -> Result<()> {
     if failed > 0 {
         bail!("{failed} update(s) failed, see the warnings above");
     }

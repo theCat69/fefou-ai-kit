@@ -48,6 +48,7 @@ fn try_track(scope: &Scope) -> Result<()> {
 
 /// What `list all` and `update all` work on: the user scope, then every known project; only
 /// the projects when `scope` is a project.
+/// The state of a scope may be unreadable: the caller reports it and goes on with the others.
 pub fn everywhere(scope: &Scope) -> Result<Vec<Scope>> {
     // First, so a project fak didn't know yet is already included.
     track(scope);
@@ -60,7 +61,7 @@ pub fn everywhere(scope: &Scope) -> Result<Vec<Scope>> {
 }
 
 /// The scopes of all known projects, sorted by path. Projects that were deleted, moved or
-/// emptied since are dropped from the index; one whose state can't be read is skipped but kept.
+/// emptied since are dropped from the index; one whose state can't be read is kept.
 fn scopes() -> Result<Vec<Scope>> {
     let path = index_path()?;
     let mut index = Projects::load(&path)?;
@@ -77,12 +78,8 @@ fn scopes() -> Result<Vec<Scope>> {
                 ));
                 return false;
             }
-            Ok(_) => scopes.push(scope),
-            Err(e) => ui::warn(&format!(
-                "skipping {}: {:#}",
-                root.display(),
-                anyhow::Error::from(e)
-            )),
+            // Unreadable ones too: the caller reports them.
+            _ => scopes.push(scope),
         }
         true
     });
