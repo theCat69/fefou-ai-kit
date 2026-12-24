@@ -6,18 +6,7 @@ A collection of [Claude Code](https://docs.claude.com/en/docs/claude-code) skill
 - **Versioned skills.** Every skill carries a version and a `CHANGELOG.md`. Before updating, `fak` shows you exactly what changed since the version you have.
 - **Safe updates.** Your local edits are detected and never silently overwritten, every update can be rolled back, and an interrupted install never leaves a half-copied skill behind.
 
-> **Status: pre-release.** All commands work, but no binary has been published yet: install from source for now (see below).
-
 ## Install
-
-**From source** (needs [Rust](https://rustup.rs)):
-
-```sh
-git clone https://github.com/theCat69/fefou-ai-kit.git
-cargo install --path fefou-ai-kit/crates/cli
-```
-
-**Once a release is published:**
 
 - Linux and macOS:
   ```sh
@@ -29,6 +18,10 @@ cargo install --path fefou-ai-kit/crates/cli
   irm https://raw.githubusercontent.com/theCat69/fefou-ai-kit/main/install.ps1 | iex
   ```
   This installs `fak` to `%LOCALAPPDATA%\Programs\fak` (or `$env:FAK_INSTALL_DIR`) after checking its SHA-256, and adds that folder to your user `PATH`. Set `$env:FAK_NO_MODIFY_PATH = 1` first to leave your `PATH` alone.
+- From source, with [Rust](https://rustup.rs):
+  ```sh
+  cargo install --git https://github.com/theCat69/fefou-ai-kit.git --locked fak
+  ```
 
 Afterwards, `fak self-update` keeps `fak` itself up to date.
 
@@ -140,7 +133,7 @@ The user folder follows `CLAUDE_CONFIG_DIR` if it is set, like Claude Code does.
 
 `fak list all` and `fak update all` find your projects in `~/.local/share/fefou-ai-kit/projects.json` (Linux) or `%LOCALAPPDATA%\fefou-ai-kit\data\projects.json` (Windows), a list of project root folders. The versions are read from each project's own state file.
 
-- Any skill command with `--project` adds the current project to the list if `fak` installed skills in it. For a project set up with an older `fak`, or cloned with its skills, run `fak list --project` there once.
+- Any skill command with `--project` adds the current project to the list if `fak` installed skills in it. For a project cloned with its skills, run `fak list --project` there once.
 - A project leaves the list when its last skill is uninstalled, or when `fak list all` finds its folder deleted. If you moved it, run `fak list --project` in the new place.
 - A project that may only be out of reach, on a drive that is not mounted or in a git branch without `.claude`, is skipped with a warning and stays in the list. If it is gone for good, remove its line from `projects.json`.
 - `fak list all` and `fak update all` go on with the other folders when one can't be read or updated, then exit with an error.
@@ -174,8 +167,6 @@ The user folder follows `CLAUDE_CONFIG_DIR` if it is set, like Claude Code does.
 - `previous` describes the version kept for `fak rollback`. Its files are in `.claude/fefou-ai-kit/backups/<skill>/`.
 
 `fak` keeps its backups and temporary copies in `.claude/fefou-ai-kit/`, never inside `skills/`: Claude Code would load them as duplicate skills.
-
-A state file written by an older `fak` (schema 1) is read as is. Its skills keep their unprefixed folder until their next `fak update`, which moves them to their prefixed name; `fak list` shows them as `outdated, installed as <old name>`.
 
 ### Statuses
 
