@@ -68,7 +68,7 @@ An incremental rebuild takes well under a second.
 The clone is shallow (`--depth 1`): only the latest skills matter.
 It is fetched at most every 15 minutes, using the modification time of a `last-fetch` file, so `fak list` stays instant.
 A failed fetch falls back to the cached copy with a warning, so `fak` works offline.
-`git` runs with `GIT_TERMINAL_PROMPT=0` so it can never hang on a password prompt.
+`git` runs with `core.autocrlf=false`, so a skill has the same files and hash on every system, and with `GIT_TERMINAL_PROMPT=0` so it can never hang on a password prompt.
 
 ### Skill versions live in the frontmatter
 
@@ -167,12 +167,13 @@ Every update keeps exactly one backup: the files it replaced, local edits includ
 
 `.github/workflows/release.yml` builds, for each platform, a raw binary `fak-<target>[.exe]` and `fak-<target>[.exe].sha256`.
 
-- **Raw binaries, not archives:** `self-update` needs no unpacking code (no tar/zip dependencies), and `install.sh` stays a few lines.
+- **Raw binaries, not archives:** `self-update` needs no unpacking code (no tar/zip dependencies), and the installers stay short.
+- **The C runtime is linked in on Windows** (`crt-static`, in `.cargo/config.toml`), so `fak.exe` starts without the Visual C++ redistributable.
 - **Static musl builds on Linux** run on any distribution. A `cargo install` build (glibc) updates itself to the musl one.
 - **Hand-written workflow rather than `cargo-dist`:** about 100 lines that can be read and changed, with no extra tool to learn.
 - The workflow checks that the tag matches the version in `Cargo.toml` and that `CHANGELOG.md` has an entry for it. That entry becomes the release notes.
 
-The asset names are a contract between `release.yml`, `crates/cli/src/release.rs` (`asset_name`) and `install.sh`.
+The asset names are a contract between `release.yml`, `crates/cli/src/release.rs` (`asset_name`), `install.sh` and `install.ps1`.
 
 `fak self-update`:
 

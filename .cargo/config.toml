@@ -1,3 +1,8 @@
 [alias]
 # Dev-only tooling, never shipped: `cargo xtask validate`, `cargo xtask eval <skill>`, ...
 xtask = "run --quiet --package xtask --"
+
+[target.x86_64-pc-windows-msvc]
+# Link the C runtime in: a clean Windows may not have the Visual C++ redistributable, and
+# fak.exe would not start without it.
+rustflags = ["-C", "target-feature=+crt-static"]
