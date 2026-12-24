@@ -160,6 +160,23 @@ fn install_copies_files_and_records_state() {
     assert!(out.contains("already installed"), "{out}");
 }
 
+/// `text=auto` makes git ignore `core.autocrlf`, and use `core.eol`: CRLF on Windows.
+#[test]
+fn files_keep_lf_line_endings_whatever_the_repo_and_git_settings() {
+    let env = Env::new();
+    fs::write(env.upstream().join(".gitattributes"), "* text=auto\n").unwrap();
+    env.commit("attributes");
+    let config = env.tmp.path().join("gitconfig");
+    fs::write(&config, "[core]\n\tautocrlf = true\n\teol = crlf\n").unwrap();
+
+    env.fak()
+        .env("GIT_CONFIG_GLOBAL", &config)
+        .args(["install", "alpha"])
+        .assert()
+        .success();
+    assert!(!env.skill_md("fak-alpha").contains('\r'));
+}
+
 #[test]
 fn unknown_skill_installs_nothing() {
     let env = Env::new();

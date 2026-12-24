@@ -430,7 +430,8 @@ where
     let output = Command::new("git")
         // Git for Windows converts text files to CRLF by default: that breaks shell scripts,
         // and a skill would not have the same hash on every system.
-        .args(["-c", "core.autocrlf=false"])
+        // `core.eol` is for repos whose `.gitattributes` has `text=auto`: they ignore autocrlf.
+        .args(["-c", "core.autocrlf=false", "-c", "core.eol=lf"])
         .args(args)
         .current_dir(dir)
         .env("GIT_TERMINAL_PROMPT", "0") // never hang on a password prompt
