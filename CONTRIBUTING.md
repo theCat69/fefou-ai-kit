@@ -181,18 +181,25 @@ docs: explain scopes in the README
 
 Scopes: `cli`, `core`, `xtask`, or a skill's name for skill changes, such as `feat(conventional-commits): …`. One logical change per commit.
 
-Pull requests should pass CI and complete the checklist in the pull request template. Explain the why in the description; the diff shows the what.
+Every change to `main` goes through a pull request, maintainers' included: nobody can push to it directly. A pull request can be merged once CI is green on Linux, macOS and Windows. Complete the checklist in the pull request template, and explain the why in the description; the diff shows the what.
 
 ## Releasing `fak` (maintainers)
 
-1. Bump `version` in the root `Cargo.toml` (`[workspace.package]`).
+1. On a new branch, bump `version` in the root `Cargo.toml` (`[workspace.package]`), then run `cargo check` to update `Cargo.lock`: the release build fails if it is out of date.
 2. In `CHANGELOG.md`, rename `## [Unreleased]` to `## [X.Y.Z] - YYYY-MM-DD`, and add a new empty `## [Unreleased]` above it.
-3. Commit, then tag and push: `git tag vX.Y.Z && git push origin vX.Y.Z`.
+3. Commit, open a pull request and merge it once CI is green.
+4. Tag the merged commit on `main`. Only repository admins can create `v*` tags:
+   ```sh
+   git switch main && git pull
+   git tag vX.Y.Z && git push origin vX.Y.Z
+   ```
 
 The Release workflow checks that the tag matches the version and that `CHANGELOG.md` has an entry for it. Then it builds and publishes, with that entry as the release notes:
 
 - binaries for Linux (static, x86_64 and arm64), macOS (arm64 and x86_64) and Windows;
 - the SHA-256 of each.
+
+Releases are immutable: once published, a release's files and tag can't be changed. Fix a bad release with a new version.
 
 To test the pipeline without publishing, run the workflow by hand from the Actions tab.
 
