@@ -138,6 +138,7 @@ Folders in `skills/` that are not in the state file belong to the user and are n
 - **Updated in one place,** `projects::track`, called by `main` after every `--project` command, even a failed one. It compares the index with the project's state file, so it repairs itself: a project missing from the index comes back with the next such command.
 - **Never blocking:** failing to update the index is a warning. Only `list all` and `update all` need it to be readable.
 - `list all` and `update all` drop projects whose state file is gone or empty, but keep those whose state they can't read.
+- **Each folder once:** scopes are compared by their real path. `~/.claude` may be a symlink into a project, and updating it twice would replace the backup with the new version.
 
 ### File moves: stage, then rename
 
