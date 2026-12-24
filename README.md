@@ -138,7 +138,7 @@ The user folder follows `CLAUDE_CONFIG_DIR` if it is set, like Claude Code does.
 
 ### All your projects
 
-`fak list all` and `fak update all` find your projects in `~/.local/share/fefou-ai-kit/projects.json` (Linux), a list of project root folders. The versions are read from each project's own state file.
+`fak list all` and `fak update all` find your projects in `~/.local/share/fefou-ai-kit/projects.json` (Linux) or `%LOCALAPPDATA%\fefou-ai-kit\data\projects.json` (Windows), a list of project root folders. The versions are read from each project's own state file.
 
 - Any skill command with `--project` adds the current project to the list if `fak` installed skills in it. For a project set up with an older `fak`, or cloned with its skills, run `fak list --project` there once.
 - A project leaves the list when its last skill is uninstalled, or when `fak list all` finds its skills or its folder gone. If you moved it, run `fak list --project` in the new place.
@@ -262,9 +262,9 @@ The newest entry must match `metadata.version`. Skills may only contain regular 
 |---|---|---|
 | `CLAUDE_CONFIG_DIR` | `~/.claude` | User scope folder (Claude Code reads it too). |
 | `FAK_REPO` | `https://github.com/theCat69/fefou-ai-kit.git` | Where `fak` skills, and the list of other sources, come from: any URL or path `git clone` accepts. |
-| `FAK_CACHE_DIR` | `~/.cache/fefou-ai-kit` (Linux) | Clones of the skill sources, and the daily release check. |
+| `FAK_CACHE_DIR` | `~/.cache/fefou-ai-kit` (Linux), `%LOCALAPPDATA%\fefou-ai-kit\cache` (Windows) | Clones of the skill sources, and the daily release check. |
 | `FAK_CONFIG_DIR` | `~/.config/fefou-ai-kit` (Linux) | Your own `sources.json`. |
-| `FAK_DATA_DIR` | `~/.local/share/fefou-ai-kit` (Linux) | The list of your projects, for `fak list all` and `fak update all`. |
+| `FAK_DATA_DIR` | `~/.local/share/fefou-ai-kit` (Linux), `%LOCALAPPDATA%\fefou-ai-kit\data` (Windows) | The list of your projects, for `fak list all` and `fak update all`. |
 | `FAK_NO_UPDATE_CHECK` | unset | Set to turn off the once-a-day "new fak available" hint. |
 | `GITHUB_TOKEN` | unset | Optional. Raises GitHub's API rate limit for `self-update`. |
 | `NO_COLOR` | unset | Set to turn off colors. |

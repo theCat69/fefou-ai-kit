@@ -383,7 +383,7 @@ pub fn cache_dir() -> Result<PathBuf> {
         return Ok(PathBuf::from(dir));
     }
     let dirs = directories::BaseDirs::new().context("cannot find your home folder")?;
-    Ok(dirs.cache_dir().join("fefou-ai-kit"))
+    Ok(own_folder(dirs.cache_dir(), "cache"))
 }
 
 /// fak's config folder, which holds the user's `sources.json`: `$FAK_CONFIG_DIR`, else e.g.
@@ -403,7 +403,14 @@ pub fn data_dir() -> Result<PathBuf> {
         return Ok(PathBuf::from(dir));
     }
     let dirs = directories::BaseDirs::new().context("cannot find your home folder")?;
-    Ok(dirs.data_local_dir().join("fefou-ai-kit"))
+    Ok(own_folder(dirs.data_local_dir(), "data"))
+}
+
+/// fak's folder in `base`. On Windows the bases of the cache and of the data are the same
+/// folder, `%LOCALAPPDATA%`: `kind` keeps them apart, so deleting the cache keeps the data.
+fn own_folder(base: &Path, kind: &str) -> PathBuf {
+    let own = base.join("fefou-ai-kit");
+    if cfg!(windows) { own.join(kind) } else { own }
 }
 
 fn is_fresh(marker: &Path) -> bool {
