@@ -18,7 +18,7 @@ When a version is released, its entry becomes the GitHub release notes.
 - `fak rollback`: go back to the version an update replaced, and forward again.
 - `fak self-update`, with SHA-256 verification, and a once-a-day hint when a new `fak` is available.
 - `--json` output for `fak list` and `fak outdated`.
-- `install.sh` for Linux and macOS.
+- `install.sh` for Linux and macOS, and `install.ps1` for Windows.
 - Skills from other git repositories, listed in `sources.json`: to start, `grilling` from mattpocock/skills and `flawless-ui-ux` from smokeeaasd/flawless-ui-ux. Your own `~/.config/fefou-ai-kit/sources.json` can add, replace or disable sources, and keep only the skills you want with `include` or `exclude`.
 - Skills are installed under their source's prefix (`fak-conventional-commits`, `matt-grilling`), so two repositories never clash. Commands still accept the plain name when only one source has it. Skills installed before are renamed by their next `fak update`.
 - A source can follow its default branch or its latest version tag (`"track": "tag"`). A skill from another repository is outdated only when its own folder changes.
