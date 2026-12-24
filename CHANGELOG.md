@@ -7,6 +7,8 @@ When a version is released, its entry becomes the GitHub release notes.
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-24
+
 ### Added
 - `fak list`, `fak info`, `fak install` and `fak uninstall`, for your user folder or, with `--project`, for the current project.
 - `fak list all`: your user skills, then those installed in each of your projects, with their versions and the project's root folder. `fak list all --project` lists only the projects. For a project cloned with its skills, run `fak list --project` in it once.
