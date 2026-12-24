@@ -5,7 +5,7 @@
 #   publishing: a dry run of the pipeline.
 #
 # Each platform gets a raw binary `fak-<target>[.exe]` and `fak-<target>[.exe].sha256`.
-# `fak self-update` and install.sh download these exact names.
+# `fak self-update`, install.sh and install.ps1 download these exact names.
 
 name: Release
 
@@ -59,6 +59,8 @@ jobs:
       - uses: actions-rust-lang/setup-rust-toolchain@v1
         with:
           target: ${{ matrix.target }}
+          # The action sets RUSTFLAGS by default, which would override .cargo/config.toml.
+          rustflags: ""
       - name: Install musl tools
         if: contains(matrix.target, 'musl')
         run: sudo apt-get update && sudo apt-get install -y musl-tools
@@ -73,6 +75,10 @@ jobs:
           mkdir dist
           cp "target/${{ matrix.target }}/release/fak$ext" "dist/$name"
           cd dist
+          if grep -aqi 'vcruntime140' "$name"; then
+            echo "::error::$name needs the Visual C++ redistributable (crt-static was ignored)"
+            exit 1
+          fi
           if command -v sha256sum > /dev/null; then
             sha256sum "$name" > "$name.sha256"
           else
