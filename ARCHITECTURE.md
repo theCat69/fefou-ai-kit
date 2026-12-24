@@ -68,7 +68,7 @@ An incremental rebuild takes well under a second.
 The clone is shallow (`--depth 1`): only the latest skills matter.
 It is fetched at most every 15 minutes, using the modification time of a `last-fetch` file, so `fak list` stays instant.
 A failed fetch falls back to the cached copy with a warning, so `fak` works offline.
-`git` runs with `core.autocrlf=false`, so a skill has the same files and hash on every system, and with `GIT_TERMINAL_PROMPT=0` so it can never hang on a password prompt.
+`git` runs with `core.autocrlf=false` and `core.eol=lf`, so a skill has the same files and hash on every system, and with `GIT_TERMINAL_PROMPT=0` so it can never hang on a password prompt.
 
 ### Skill versions live in the frontmatter
 
