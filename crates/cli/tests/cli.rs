@@ -1006,6 +1006,34 @@ fn list_all_goes_on_after_an_unreadable_state() {
 }
 
 #[test]
+fn projects_out_of_reach_stay_in_the_list() {
+    let env = Env::new();
+    let drive = env.tmp.path().join("drive");
+    let on_drive = env.other_project("drive/work");
+    env.fak_in(&on_drive, &["install", "--project", "alpha"]);
+    env.stdout(&["install", "--project", "alpha"]);
+    let known = env.known_projects();
+    assert_eq!(known.len(), 2);
+
+    // A git branch without `.claude`, and a drive that is not mounted.
+    let (claude, away) = (env.project().join(".claude"), env.tmp.path().join("away"));
+    fs::rename(&claude, env.project().join("aside")).unwrap();
+    fs::rename(&drive, &away).unwrap();
+    // The mount point is either missing or empty.
+    for empty_mount_point in [false, true] {
+        if empty_mount_point {
+            fs::create_dir(&drive).unwrap();
+        }
+        let out = env.fak().args(["list", "all"]).assert().success();
+        let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
+        assert_eq!(err.matches("skipping").count(), 2, "{err}");
+        assert_eq!(env.known_projects(), known);
+    }
+    env.stdout(&["list", "--project"]);
+    assert_eq!(env.known_projects(), known);
+}
+
+#[test]
 fn projects_from_before_the_index_are_found_by_any_project_command() {
     let env = Env::new();
     env.stdout(&["install", "--project", "alpha"]);

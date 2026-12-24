@@ -1,7 +1,10 @@
 //! Keeps the index of projects with installed skills up to date (`fak list all` and
 //! `fak update all` read it).
 
-use std::path::PathBuf;
+use std::{
+    fs,
+    path::{Path, PathBuf},
+};
 
 use anyhow::Result;
 use fak_core::{
@@ -28,7 +31,12 @@ fn try_track(scope: &Scope) -> Result<()> {
     if scope.kind != Kind::Project || scope.same_folder(&Scope::user()?) {
         return Ok(());
     }
+    // No state file: nothing was ever installed, or this git branch doesn't have it.
+    // Uninstalling the last skill leaves an empty state, not a missing one.
     let state_path = scope.state_path();
+    if !state_path.exists() {
+        return Ok(());
+    }
     // Unreadable state: the command already reported it, and we can't tell what is installed.
     let Ok(state) = State::load(&state_path) else {
         return Ok(());
@@ -71,7 +79,7 @@ pub fn everywhere(scope: &Scope) -> Result<Vec<Scope>> {
 }
 
 /// The scopes of all known projects, sorted by path. Projects that were deleted, moved or
-/// emptied since are dropped from the index; one whose state can't be read is kept.
+/// emptied are dropped from the index. One that may only be out of reach is skipped but kept.
 fn scopes() -> Result<Vec<Scope>> {
     let path = index_path()?;
     let mut scopes = Vec::new();
@@ -80,7 +88,16 @@ fn scopes() -> Result<Vec<Scope>> {
     for root in Projects::load(&path)?.roots {
         let scope = Scope::project_at(&root);
         let state_path = scope.state_path();
-        if State::load(&state_path).is_ok_and(|s| s.skills.is_empty()) {
+        // Only a sure "no": for any other problem, loading the state says what is wrong.
+        let missing = matches!(state_path.try_exists(), Ok(false));
+        if missing && !deleted(&root) {
+            ui::warn(&format!(
+                "skipping {}: {} not found (if this project is gone for good, remove it from {})",
+                root.display(),
+                state_path.display(),
+                path.display()
+            ));
+        } else if missing || State::load(&state_path).is_ok_and(|s| s.skills.is_empty()) {
             ui::progress(&format!(
                 "{} has no skills installed by fak anymore: removed from the list of projects",
                 root.display()
@@ -102,6 +119,13 @@ fn scopes() -> Result<Vec<Scope>> {
         ui::warn(&format!("cannot update the list of projects: {e}"));
     }
     Ok(scopes)
+}
+
+/// Whether the project folder was deleted or moved, rather than out of reach. When a drive is
+/// not mounted, the folder around the project is missing too, or is an empty mount point.
+fn deleted(root: &Path) -> bool {
+    let around = root.parent().and_then(|parent| fs::read_dir(parent).ok());
+    matches!(root.try_exists(), Ok(false)) && around.is_some_and(|mut dir| dir.next().is_some())
 }
 
 fn index_path() -> Result<PathBuf> {

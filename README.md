@@ -141,7 +141,8 @@ The user folder follows `CLAUDE_CONFIG_DIR` if it is set, like Claude Code does.
 `fak list all` and `fak update all` find your projects in `~/.local/share/fefou-ai-kit/projects.json` (Linux) or `%LOCALAPPDATA%\fefou-ai-kit\data\projects.json` (Windows), a list of project root folders. The versions are read from each project's own state file.
 
 - Any skill command with `--project` adds the current project to the list if `fak` installed skills in it. For a project set up with an older `fak`, or cloned with its skills, run `fak list --project` there once.
-- A project leaves the list when its last skill is uninstalled, or when `fak list all` finds its skills or its folder gone. If you moved it, run `fak list --project` in the new place.
+- A project leaves the list when its last skill is uninstalled, or when `fak list all` finds its folder deleted. If you moved it, run `fak list --project` in the new place.
+- A project that may only be out of reach, on a drive that is not mounted or in a git branch without `.claude`, is skipped with a warning and stays in the list. If it is gone for good, remove its line from `projects.json`.
 - `fak list all` and `fak update all` go on with the other folders when one can't be read or updated, then exit with an error.
 
 ### The state file
