@@ -24,7 +24,11 @@ cargo install --path fefou-ai-kit/crates/cli
   curl -fsSL https://raw.githubusercontent.com/theCat69/fefou-ai-kit/main/install.sh | sh
   ```
   This installs `fak` to `~/.local/bin` (or `$FAK_INSTALL_DIR`) after checking its SHA-256.
-- Windows: download `fak-x86_64-pc-windows-msvc.exe` from the [releases page](https://github.com/theCat69/fefou-ai-kit/releases) and rename it to `fak.exe`.
+- Windows, in PowerShell:
+  ```powershell
+  irm https://raw.githubusercontent.com/theCat69/fefou-ai-kit/main/install.ps1 | iex
+  ```
+  This installs `fak` to `%LOCALAPPDATA%\Programs\fak` (or `$env:FAK_INSTALL_DIR`) after checking its SHA-256, and adds that folder to your user `PATH`. Set `$env:FAK_NO_MODIFY_PATH = 1` first to leave your `PATH` alone.
 
 Afterwards, `fak self-update` keeps `fak` itself up to date.
 
@@ -277,7 +281,7 @@ The newest entry must match `metadata.version`. Skills may only contain regular 
 | `crates/core/` | Shared library: skill and CHANGELOG parsing, state file, file copy and hashing. |
 | `crates/xtask/` | Dev-only tool for skill authors (`cargo xtask …`). Never released. |
 | `.github/workflows/` | CI (`ci.yml`) and releases (`release.yml`). |
-| `install.sh` | Installer for Linux and macOS. |
+| `install.sh`, `install.ps1` | Installers for Linux and macOS, and for Windows. |
 
 ## More documentation
 
