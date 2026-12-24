@@ -138,7 +138,7 @@ Folders in `skills/` that are not in the state file belong to the user and are n
 - **Changed under a lock** (`projects.json.lock`), so commands running at the same time in several projects don't undo each other. The lock is held only for the change.
 - **Updated in one place,** `projects::track`, called by `main` after every `--project` command, even a failed one. It compares the index with the project's state file, so it repairs itself: a project missing from the index comes back with the next such command.
 - **Never blocking:** failing to update the index is a warning. Only `list all` and `update all` need it to be readable.
-- `list all` and `update all` drop projects whose state file is gone or empty, but keep those whose state they can't read.
+- `list all` and `update all` drop a project when its state is empty or its folder was deleted. They keep one they can't read, or that may only be out of reach: no state file in an existing folder (another git branch), or the folder around it missing or empty (a drive that is not mounted).
 - **Each folder once:** scopes are compared by their real path. `~/.claude` may be a symlink into a project, and updating it twice would replace the backup with the new version.
 
 ### File moves: stage, then rename
