@@ -982,16 +982,21 @@ fn projects_leave_the_list_when_emptied_or_deleted() {
 }
 
 #[test]
-fn list_all_skips_but_keeps_a_project_with_an_unreadable_state() {
+fn list_all_goes_on_after_an_unreadable_state() {
     let env = Env::new();
     let other = env.other_project("other");
     env.stdout(&["install", "--project", "beta"]);
     env.fak_in(&other, &["install", "--project", "alpha"]);
     fs::write(other.join(".claude/fefou-ai-kit.json"), "broken").unwrap();
 
-    let out = env.fak().args(["list", "all"]).assert().success();
+    env.stdout(&["install", "alpha"]);
+    fs::write(env.claude().join("fefou-ai-kit.json"), "broken").unwrap();
+
+    // The user scope and one project are skipped, and the exit code says so.
+    let out = env.fak().args(["list", "all"]).assert().failure();
     let err = String::from_utf8(out.get_output().stderr.clone()).unwrap();
-    assert!(err.contains("skipping"), "{err}");
+    assert_eq!(err.matches("skipping").count(), 2, "{err}");
+    assert!(err.contains("2 folder(s) skipped"), "{err}");
     let out = String::from_utf8(out.get_output().stdout.clone()).unwrap();
     assert!(
         out.contains(real(&env.project()).to_str().unwrap()),
@@ -1108,6 +1113,29 @@ fn update_all_keeps_local_edits_and_goes_on_after_a_failure() {
     assert_eq!(version(&env.project()), "1.1.0");
     assert_eq!(version(&broken), "1.0.0");
     assert!(broken.join(".claude/skills/fak-alpha/SKILL.md").is_file());
+}
+
+#[test]
+fn update_all_reports_unreadable_states_and_goes_on() {
+    let env = Env::new();
+    let broken = env.other_project("a-broken");
+    env.stdout(&["install", "alpha"]);
+    env.stdout(&["install", "--project", "alpha"]);
+    env.fak_in(&broken, &["install", "--project", "alpha"]);
+    for claude in [env.claude(), broken.join(".claude")] {
+        fs::write(claude.join("fefou-ai-kit.json"), "<<<<<<< HEAD").unwrap();
+    }
+    env.release_alpha_1_1();
+
+    // The second time nothing is left to update, but two folders still can't be checked.
+    for refresh in [&["--refresh"][..], &[]] {
+        let args = [refresh, &["update", "all", "--yes"]].concat();
+        let err = env.stderr_of_failure(&args);
+        assert_eq!(err.matches("skipping").count(), 2, "{err}");
+        assert!(err.contains("2 update(s) failed"), "{err}");
+        let state = env.state(&env.project().join(".claude"));
+        assert_eq!(state["skills"]["fak-alpha"]["version"], "1.1.0");
+    }
 }
 
 #[test]
