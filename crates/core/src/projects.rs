@@ -5,7 +5,8 @@
 
 use std::{
     collections::BTreeSet,
-    fs, io,
+    fs::{self, File},
+    io,
     path::{Path, PathBuf},
 };
 
@@ -73,9 +74,28 @@ impl Projects {
         Ok(serde_json::from_str(content)?)
     }
 
+    /// Changes the index file. `change` gets the current root folders and says whether it
+    /// changed them. A lock makes other `fak` commands wait meanwhile: otherwise, of two
+    /// commands adding a project at the same time, one would undo the other.
+    pub fn update(path: &Path, change: impl FnOnce(&mut BTreeSet<PathBuf>) -> bool) -> Result<()> {
+        if let Some(parent) = path.parent() {
+            fs::create_dir_all(parent).at(parent)?;
+        }
+        // Not the index itself: `save` replaces that file, and a lock stays on the old one.
+        let lock_path = path.with_extension("json.lock");
+        let lock = File::create(&lock_path).at(&lock_path)?;
+        lock.lock().at(&lock_path)?;
+
+        let mut index = Self::load(path)?;
+        if change(&mut index.roots) {
+            index.save(path)?;
+        }
+        Ok(()) // `lock` is dropped here, which closes the file and releases the lock
+    }
+
     /// Writes the index atomically. Fails on a folder name that is not valid Unicode, which
     /// JSON can't hold.
-    pub fn save(&self, path: &Path) -> Result<()> {
+    fn save(&self, path: &Path) -> Result<()> {
         let mut json = serde_json::to_string_pretty(self).map_err(|e| Error::Projects {
             path: path.to_path_buf(),
             source: e.into(),
@@ -114,6 +134,22 @@ mod tests {
             json,
             serde_json::json!({ "schema": 1, "projects": ["/a", "/b"] })
         );
+    }
+
+    #[test]
+    fn updates_at_the_same_time_are_all_kept() {
+        let tmp = tempfile::tempdir().unwrap();
+        let path = tmp.path().join("data").join(PROJECTS_FILE);
+        // Scoped threads can borrow `path`; the scope waits for them all, and fails if one does.
+        std::thread::scope(|threads| {
+            for i in 0..20 {
+                let path = &path;
+                threads.spawn(move || {
+                    Projects::update(path, |roots| roots.insert(format!("/p{i}").into())).unwrap();
+                });
+            }
+        });
+        assert_eq!(Projects::load(&path).unwrap().roots.len(), 20);
     }
 
     #[test]

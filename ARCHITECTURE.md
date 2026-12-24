@@ -135,6 +135,7 @@ Folders in `skills/` that are not in the state file belong to the user and are n
 - **Only paths, no versions.** Each project's state file stays the single source of truth. It may be committed, so a `git pull` can change it without `fak` running: copied versions would go stale.
 - **JSON, not SQLite.** A sorted list of paths needs no queries, and SQLite is a large C build.
 - **The data folder, not the cache,** which users may delete at any time. On Windows both are in `%LOCALAPPDATA%\fefou-ai-kit`, in separate `data` and `cache` folders.
+- **Changed under a lock** (`projects.json.lock`), so commands running at the same time in several projects don't undo each other. The lock is held only for the change.
 - **Updated in one place,** `projects::track`, called by `main` after every `--project` command, even a failed one. It compares the index with the project's state file, so it repairs itself: a project missing from the index comes back with the next such command.
 - **Never blocking:** failing to update the index is a warning. Only `list all` and `update all` need it to be readable.
 - `list all` and `update all` drop projects whose state file is gone or empty, but keep those whose state they can't read.
