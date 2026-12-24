@@ -26,6 +26,8 @@
         else { "https://github.com/$repo/releases/latest/download" }
     $installDir = if ($env:FAK_INSTALL_DIR) { $env:FAK_INSTALL_DIR }
         else { Join-Path $env:LOCALAPPDATA 'Programs\fak' }
+    # A full path, as it goes to PATH: `.\bin` or `~\bin` would mean nothing there.
+    $installDir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($installDir)
 
     $tmp = Join-Path ([IO.Path]::GetTempPath()) "fak-install-$([guid]::NewGuid())"
     New-Item -ItemType Directory -Path $tmp | Out-Null

@@ -59,6 +59,15 @@ try {
     Assert (((UserPath) -split ';').Count -eq 2) 'installing again adds nothing to PATH'
 
     SetUserPath 'C:\only'
+    $savedDir = $env:FAK_INSTALL_DIR
+    $env:FAK_INSTALL_DIR = '.\relative'
+    Push-Location $root
+    try { Install } finally { Pop-Location }
+    Assert (Test-Path (Join-Path $root 'relative\fak.exe')) 'a relative folder is from the current one'
+    Assert ((UserPath) -eq "C:\only;$(Join-Path $root 'relative')") 'and goes to PATH in full'
+    $env:FAK_INSTALL_DIR = $savedDir
+
+    SetUserPath 'C:\only'
     $env:FAK_NO_MODIFY_PATH = '1'
     Install
     Assert ((UserPath) -eq 'C:\only') 'FAK_NO_MODIFY_PATH leaves PATH alone'
