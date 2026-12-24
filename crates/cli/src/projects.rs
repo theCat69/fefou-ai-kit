@@ -1,4 +1,5 @@
-//! Keeps the index of projects with installed skills up to date (`fak list all` reads it).
+//! Keeps the index of projects with installed skills up to date (`fak list all` and
+//! `fak update all` read it).
 
 use std::path::PathBuf;
 
@@ -45,9 +46,22 @@ fn try_track(scope: &Scope) -> Result<()> {
     Ok(())
 }
 
+/// What `list all` and `update all` work on: the user scope, then every known project; only
+/// the projects when `scope` is a project.
+pub fn everywhere(scope: &Scope) -> Result<Vec<Scope>> {
+    // First, so a project fak didn't know yet is already included.
+    track(scope);
+    let mut all = Vec::new();
+    if scope.kind == Kind::User {
+        all.push(scope.clone());
+    }
+    all.extend(scopes()?);
+    Ok(all)
+}
+
 /// The scopes of all known projects, sorted by path. Projects that were deleted, moved or
 /// emptied since are dropped from the index; one whose state can't be read is skipped but kept.
-pub fn scopes() -> Result<Vec<Scope>> {
+fn scopes() -> Result<Vec<Scope>> {
     let path = index_path()?;
     let mut index = Projects::load(&path)?;
     let known = index.roots.len();

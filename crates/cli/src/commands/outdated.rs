@@ -57,7 +57,7 @@ pub fn run(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
         return Ok(());
     }
     for p in &pending {
-        print_pending(p);
+        print_pending(p, &[]);
     }
     anstream::println!(
         "{}",
@@ -67,7 +67,8 @@ pub fn run(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
 }
 
 /// `fak-alpha 1.0.0 → 1.1.0 (pinned)` followed by the CHANGELOG entries it brings.
-pub fn print_pending(p: &Pending) {
+/// `places` are the scopes it is about, when a command covers several.
+pub fn print_pending(p: &Pending, places: &[String]) {
     let mut notes = Vec::new();
     if p.installed.pinned {
         notes.push("pinned".to_owned());
@@ -90,6 +91,9 @@ pub fn print_pending(p: &Pending) {
         ui::paint(DIM, p.installed.label()),
         ui::paint(CYAN, p.available.label()),
     );
+    for place in places {
+        anstream::println!("  {}", ui::paint(DIM, format!("in {place}")));
+    }
     ui::print_entries(&p.changes, "  ");
     if p.changes.is_empty() {
         match p.files {

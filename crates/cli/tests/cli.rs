@@ -1005,3 +1005,89 @@ fn a_broken_index_does_not_fail_an_install() {
     let err = env.stderr_of_failure(&["list", "all"]);
     assert!(err.contains("invalid list of projects"), "{err}");
 }
+
+// ---- update all ----
+
+#[test]
+fn update_all_covers_the_user_scope_and_every_project() {
+    let env = Env::new();
+    let other = env.other_project("other");
+    env.stdout(&["install", "alpha"]);
+    env.stdout(&["install", "--project", "alpha", "beta"]);
+    env.fak_in(&other, &["install", "--project", "alpha"]);
+    env.fak_in(&other, &["pin", "--project", "alpha"]);
+    env.release_alpha_1_1();
+
+    let version = |claude: &Path| env.state(claude)["skills"]["fak-alpha"]["version"].clone();
+    let project_claude = env.project().join(".claude");
+
+    // Without a terminal, it needs --yes, and changes nothing without it.
+    let err = env.stderr_of_failure(&["--refresh", "update", "all"]);
+    assert!(err.contains("add --yes"), "{err}");
+    assert_eq!(version(&project_claude), "1.0.0");
+
+    let out = env.stdout(&["update", "all", "--yes"]);
+    assert_eq!(out.matches("updated fak-alpha").count(), 2, "{out}");
+    // The same update in two places: its CHANGELOG is shown once.
+    assert_eq!(out.matches("- Better.").count(), 1, "{out}");
+    let skipped = format!("skipping fak-alpha in {}: pinned", real(&other).display());
+    assert!(out.contains(&skipped), "{out}");
+    assert_eq!(version(&env.claude()), "1.1.0");
+    assert_eq!(version(&project_claude), "1.1.0");
+    assert_eq!(version(&other.join(".claude")), "1.0.0");
+}
+
+#[test]
+fn update_all_with_project_leaves_the_user_scope_alone() {
+    let env = Env::new();
+    let other = env.other_project("other");
+    env.stdout(&["install", "alpha"]);
+    env.fak_in(&other, &["install", "--project", "alpha"]);
+    env.release_alpha_1_1();
+
+    let out = env.stdout(&["-r", "update", "all", "-p", "--yes"]);
+    assert_eq!(out.matches("updated fak-alpha").count(), 1, "{out}");
+    assert_eq!(env.installed_version("fak-alpha"), "1.0.0");
+
+    let out = env.stdout(&["update", "all", "-p"]);
+    assert!(
+        out.contains("Nothing to update in any known project"),
+        "{out}"
+    );
+}
+
+#[test]
+fn update_all_keeps_local_edits_and_goes_on_after_a_failure() {
+    let env = Env::new();
+    let (edited, broken) = (env.other_project("a-edited"), env.other_project("b-broken"));
+    for dir in [&edited, &broken, &env.project()] {
+        env.fak_in(dir, &["install", "--project", "alpha"]);
+    }
+    let skill = edited.join(".claude/skills/fak-alpha/SKILL.md");
+    fs::write(&skill, "my edits").unwrap();
+    // A file where fak needs its staging folder.
+    let staging = broken.join(".claude/fefou-ai-kit/staging");
+    fs::remove_dir_all(&staging).unwrap();
+    fs::write(&staging, "").unwrap();
+    env.release_alpha_1_1();
+
+    let err = env.stderr_of_failure(&["--refresh", "update", "all", "--yes"]);
+    assert!(err.contains("skipped fak-alpha in"), "{err}");
+    assert!(err.contains("cannot update fak-alpha in"), "{err}");
+    assert!(err.contains("1 update(s) failed"), "{err}");
+    assert_eq!(fs::read_to_string(&skill).unwrap(), "my edits");
+
+    // The last project is updated all the same, and the broken one keeps its skill.
+    let version =
+        |root: &Path| env.state(&root.join(".claude"))["skills"]["fak-alpha"]["version"].clone();
+    assert_eq!(version(&env.project()), "1.1.0");
+    assert_eq!(version(&broken), "1.0.0");
+    assert!(broken.join(".claude/skills/fak-alpha/SKILL.md").is_file());
+}
+
+#[test]
+fn update_all_takes_no_skill_names() {
+    let env = Env::new();
+    let err = env.stderr_of_failure(&["update", "all", "alpha", "--yes"]);
+    assert!(err.contains("don't name skills with it"), "{err}");
+}

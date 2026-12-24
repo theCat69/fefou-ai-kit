@@ -63,6 +63,8 @@ enum Command {
     Outdated,
     /// Update skills: pick in a menu, or name them, or `--all`.
     Update {
+        /// Skills to update. `all` alone: the outdated skills of your user folder and of every
+        /// known project (with `--project`, only of the projects).
         skills: Vec<String>,
         /// Update every outdated skill except pinned ones.
         #[arg(long, conflicts_with = "skills")]
@@ -103,11 +105,7 @@ fn main() -> Result<()> {
         }
         Command::List {
             which: Some(Which::All),
-        } => {
-            // First, so a project fak didn't know yet is already in this list.
-            projects::track(&scope);
-            commands::list::run_all(&scope, &Catalog::load(cli.refresh)?, cli.json)
-        }
+        } => commands::list::run_all(&scope, &Catalog::load(cli.refresh)?, cli.json),
         Command::Info { skill } => commands::info::run(&scope, &Catalog::load(cli.refresh)?, skill),
         Command::Install { skills, force } => commands::install::run(
             &scope,

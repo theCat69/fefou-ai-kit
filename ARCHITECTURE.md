@@ -130,14 +130,14 @@ Folders in `skills/` that are not in the state file belong to the user and are n
 
 ### The project index
 
-`fak list all` needs to know which projects have skills. `projects.json`, in the data folder (`~/.local/share/fefou-ai-kit` on Linux), lists their root folders and nothing else.
+`fak list all` and `fak update all` need to know which projects have skills. `projects.json`, in the data folder (`~/.local/share/fefou-ai-kit` on Linux), lists their root folders and nothing else.
 
 - **Only paths, no versions.** Each project's state file stays the single source of truth. It may be committed, so a `git pull` can change it without `fak` running: copied versions would go stale.
 - **JSON, not SQLite.** A sorted list of paths needs no queries, and SQLite is a large C build.
 - **The data folder, not the cache,** which users may delete at any time.
 - **Updated in one place,** `projects::track`, called by `main` after every `--project` command, even a failed one. It compares the index with the project's state file, so it repairs itself: a project missing from the index comes back with the next such command.
-- **Never blocking:** failing to update the index is a warning. Only `list all` needs it to be readable.
-- `list all` drops projects whose state file is gone or empty, but keeps those whose state it can't read.
+- **Never blocking:** failing to update the index is a warning. Only `list all` and `update all` need it to be readable.
+- `list all` and `update all` drop projects whose state file is gone or empty, but keep those whose state they can't read.
 
 ### File moves: stage, then rename
 

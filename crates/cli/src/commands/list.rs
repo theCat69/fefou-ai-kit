@@ -70,13 +70,12 @@ pub fn run(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
 pub fn run_all(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
     let skills = catalog.skills();
     let mut listed = Vec::new();
-    if scope.kind == Kind::User {
-        listed.push((scope.clone(), status::collect(scope, &skills)?));
-    }
-    for project in projects::scopes()? {
-        let mut rows = status::collect(&project, &skills)?;
-        rows.retain(|row| row.installed.is_some());
-        listed.push((project, rows));
+    for scope in projects::everywhere(scope)? {
+        let mut rows = status::collect(&scope, &skills)?;
+        if scope.kind == Kind::Project {
+            rows.retain(|row| row.installed.is_some());
+        }
+        listed.push((scope, rows));
     }
 
     if json {
@@ -89,11 +88,7 @@ pub fn run_all(scope: &Scope, catalog: &Catalog, json: bool) -> Result<()> {
     }
 
     for (scope, rows) in &listed {
-        let title = match scope.kind {
-            Kind::User => scope.to_string(),
-            Kind::Project => scope.root().display().to_string(),
-        };
-        anstream::println!("{}", ui::paint(CYAN, title));
+        anstream::println!("{}", ui::paint(CYAN, scope.place()));
         print_table(rows);
         println!();
     }
