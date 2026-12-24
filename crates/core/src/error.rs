@@ -32,7 +32,8 @@ pub enum Error {
     Changelog {
         path: PathBuf,
         #[source]
-        source: ChangelogError,
+        // Boxed: it would make every `Result` larger than Clippy accepts on Windows.
+        source: Box<ChangelogError>,
     },
     #[error("invalid source list {}", path.display())]
     Sources {

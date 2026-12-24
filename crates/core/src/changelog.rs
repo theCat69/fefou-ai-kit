@@ -53,7 +53,7 @@ impl Changelog {
         let content = fs::read_to_string(path).at(path)?;
         Self::parse(&content).map_err(|source| Error::Changelog {
             path: path.to_path_buf(),
-            source,
+            source: Box::new(source),
         })
     }
 
