@@ -60,6 +60,14 @@ impl Scope {
         }
     }
 
+    /// Whether both are the same folder on disk, even reached through different paths: a
+    /// symlink, or another case on Windows.
+    pub fn same_folder(&self, other: &Self) -> bool {
+        // A folder that doesn't exist can't be resolved: compare its path as written.
+        let real = |dir: &Path| dir.canonicalize().unwrap_or_else(|_| dir.to_path_buf());
+        real(&self.claude_dir) == real(&other.claude_dir)
+    }
+
     pub fn skills_dir(&self) -> PathBuf {
         self.claude_dir.join("skills")
     }

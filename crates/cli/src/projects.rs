@@ -25,7 +25,7 @@ pub fn track(scope: &Scope) {
 
 fn try_track(scope: &Scope) -> Result<()> {
     // `--project` run from the home folder can designate the user scope itself.
-    if scope.kind != Kind::Project || scope.claude_dir == Scope::user()?.claude_dir {
+    if scope.kind != Kind::Project || scope.same_folder(&Scope::user()?) {
         return Ok(());
     }
     // Unreadable state: the command already reported it, and we can't tell what is installed.
@@ -47,16 +47,22 @@ fn try_track(scope: &Scope) -> Result<()> {
 }
 
 /// What `list all` and `update all` work on: the user scope, then every known project; only
-/// the projects when `scope` is a project.
+/// the projects when `scope` is a project. Each `.claude` folder is there once, whatever the
+/// paths leading to it: updating it twice would replace its backup with the new version.
 /// The state of a scope may be unreadable: the caller reports it and goes on with the others.
 pub fn everywhere(scope: &Scope) -> Result<Vec<Scope>> {
     // First, so a project fak didn't know yet is already included.
     track(scope);
-    let mut all = Vec::new();
-    if scope.kind == Kind::User {
-        all.push(scope.clone());
+    // The user scope comes first, to win over a project that is the same folder.
+    let mut all = vec![Scope::user()?];
+    for project in scopes()? {
+        if !all.iter().any(|known| known.same_folder(&project)) {
+            all.push(project);
+        }
     }
-    all.extend(scopes()?);
+    if scope.kind == Kind::Project {
+        all.remove(0);
+    }
     Ok(all)
 }
 

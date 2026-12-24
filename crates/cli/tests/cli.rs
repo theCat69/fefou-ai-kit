@@ -1138,6 +1138,32 @@ fn update_all_reports_unreadable_states_and_goes_on() {
     }
 }
 
+/// Updating a folder twice would replace the backup of the user's edits.
+#[cfg(unix)]
+#[test]
+fn update_all_updates_a_folder_with_two_paths_once() {
+    let env = Env::new();
+    let dotfiles = env.other_project("dotfiles");
+    fs::create_dir_all(env.claude().parent().unwrap()).unwrap();
+    // Known as a project first, and only then the user folder.
+    env.fak_in(&dotfiles, &["install", "--project", "alpha"]);
+    std::os::unix::fs::symlink(dotfiles.join(".claude"), env.claude()).unwrap();
+    assert_eq!(env.known_projects().len(), 1);
+
+    let skill = dotfiles.join(".claude/skills/fak-alpha/SKILL.md");
+    fs::write(&skill, "my edits").unwrap();
+    env.release_alpha_1_1();
+    let out = env.stdout(&["--refresh", "update", "all", "--yes", "--force"]);
+    assert_eq!(out.matches("updated fak-alpha").count(), 1, "{out}");
+    env.stdout(&["rollback", "alpha"]);
+    assert_eq!(fs::read_to_string(&skill).unwrap(), "my edits");
+
+    // Nor is the user folder added to the list of projects.
+    fs::remove_file(env.tmp.path().join("data/projects.json")).unwrap();
+    env.fak_in(&dotfiles, &["list", "--project"]);
+    assert!(!env.tmp.path().join("data/projects.json").exists());
+}
+
 #[test]
 fn update_all_takes_no_skill_names() {
     let env = Env::new();
